@@ -103,8 +103,13 @@ export const projects: Project[] = [
       { title: "季節で自動補正", desc: "冬は伸ばし、夏は縮める。根腐れを防ぐ" },
     ],
     tech: ["iOS", "React Native", "Expo", "TypeScript"],
-    status: "TestFlight",
-    link: { href: "/dew", label: "サポートページを見る" },
+    status: "App Store",
+    // 日本のストアの URL。Latent と同じく、名前の部分は省かない
+    link: {
+      href: "https://apps.apple.com/jp/app/dew-%E6%B0%B4%E3%82%84%E3%82%8A%E8%A8%98%E9%8C%B2/id6814168647",
+      label: "App Store で見る",
+    },
+    subLink: { href: "/dew", label: "サポートページ" },
     theme: { bg: "38 62 46", fg: "240 239 228", accent: "196 226 164", panel: "250 248 243" },
   },
   {
