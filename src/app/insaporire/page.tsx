@@ -52,9 +52,9 @@ const faqs = [
 
 export default function InsaporireSupportPage() {
   return (
-    <div className="min-h-screen bg-[#F6F1E8] text-[#1F1B16]">
+    <div className="min-h-screen bg-paper text-ink">
       <main className="mx-auto max-w-2xl px-6 py-16 leading-loose">
-        <p className="mb-10 text-xs tracking-[0.3em] text-[#5C554B]">Insaporire</p>
+        <p className="mb-10 text-xs tracking-[0.3em] text-sub">Insaporire</p>
         <h1 className="text-2xl font-semibold tracking-wide">Insaporire サポート</h1>
         <p className="mt-6 text-[15px]">
           Insaporire は、料理の試作を記録して振り返るための iOS
@@ -74,13 +74,13 @@ export default function InsaporireSupportPage() {
         <h2 className="mt-12 text-base font-semibold tracking-wide">お問い合わせ</h2>
         <p className="mt-2 text-[15px]">
           不具合のご報告やご要望は、
-          <Link className="text-[#8A3F1F] underline" href="/#contact">
+          <Link className="text-ink underline" href="/#contact">
             お問い合わせフォーム
           </Link>
           からお送りください。
         </p>
 
-        <p className="mt-16 text-sm text-[#5C554B]">
+        <p className="mt-16 text-sm text-sub">
           <Link className="underline" href="/insaporire/privacy">
             プライバシーポリシー
           </Link>

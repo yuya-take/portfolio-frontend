@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
-import { DemoTag, cn } from "./shared";
+import { DemoFrame, SMALL, cn } from "./shared";
 
 /**
  * yuya-claude-code：入れる pack を選ぶと、依存する pack も一緒に入る。
@@ -116,15 +116,51 @@ export function ClaudeCodeVisual({ active }: { active: boolean }) {
   };
 
   return (
-    <div className="flex h-full flex-col justify-between p-[clamp(1.1rem,4.5cqw,2.75rem)] text-[rgb(228_232_238)]">
-      <div className="flex items-end justify-between gap-3">
-        <span className="font-mono text-[clamp(1rem,2.3cqw,1.4rem)] font-semibold leading-none">install.sh</span>
-        <p className="text-right text-[clamp(11px,1.12cqw,14.5px)] tracking-[0.1em] text-[rgb(228_232_238/0.6)]">
-          入れる pack を選ぶ
-        </p>
-      </div>
-
-      <ul className="border-t border-[rgb(228_232_238/0.75)] text-[clamp(12px,2.1cqw,16.5px)]">
+    <DemoFrame
+      title="yuya-claude-code"
+      control={<p className={cn(SMALL, "text-right text-sub")}>入れる pack を選ぶ</p>}
+      footer={
+        <>
+          <p className="break-all font-mono text-[clamp(10.5px,1.72cqw,13.5px)] leading-[1.6] text-sub">
+            {INSTALL}
+            <span className="text-accent">{option}</span>
+          </p>
+          <div className="mb-[clamp(0.6rem,2.4cqh,1rem)] mt-[clamp(0.4rem,1.6cqh,0.9rem)] flex items-center justify-between gap-3 text-[clamp(11px,1.5cqw,14px)]">
+            {ordered.length > 0 ? (
+              <dl className="flex flex-wrap gap-x-[0.9em] text-sub">
+                {COUNTED.map((kind) => (
+                  <div key={kind} className="flex items-baseline gap-x-[0.4em]">
+                    <dt>{kind}</dt>
+                    <dd className="tabular-nums font-medium text-ink">
+                      {PACKS.reduce((sum, pack) => sum + (installed.has(pack.name) ? pack[kind] : 0), 0)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="text-sub">指定しないときは core・review・dev-flow と、検出した言語の pack が入ります</p>
+            )}
+            <button
+              type="button"
+              onClick={copy}
+              className="shrink-0 border border-ink/40 px-3 py-1.5 leading-none transition-colors duration-300 hover:bg-ink hover:text-white"
+            >
+              <span aria-live="polite">
+                {copied ? (
+                  "コピーしました"
+                ) : (
+                  <>
+                    <span className="sr-only">コマンドを</span>コピー
+                  </>
+                )}
+              </span>
+            </button>
+          </div>
+        </>
+      }
+      hint="依存する pack は自動で入ります"
+    >
+      <ul className="border-t border-ink/75 text-[clamp(12px,2.1cqw,16.5px)]">
         {PACKS.map((pack, i) => {
           const picked = chosen.includes(pack.name);
           const needed = !picked && installed.has(pack.name);
@@ -139,39 +175,39 @@ export function ClaudeCodeVisual({ active }: { active: boolean }) {
                 type="button"
                 aria-pressed={picked}
                 onClick={() => toggle(pack.name)}
-                className="group grid w-full grid-cols-[auto_1fr] items-start gap-x-[0.9em] border-b border-[rgb(228_232_238/0.12)] py-[clamp(0.35rem,1.4cqh,0.8rem)] [@container(min-width:520px)]:py-[clamp(0.6rem,2.7cqh,1.3rem)] text-left leading-[1.45] [@container(min-width:520px)]:leading-[1.55] [@container(min-width:520px)]:grid-cols-[auto_12.5em_1fr]"
+                className="group grid w-full grid-cols-[auto_1fr] items-start gap-x-[0.9em] border-b border-ink/10 py-[clamp(0.35rem,1.4cqh,0.8rem)] [@container(min-width:520px)]:py-[clamp(0.6rem,2.7cqh,1.3rem)] text-left leading-[1.45] [@container(min-width:520px)]:leading-[1.55] [@container(min-width:520px)]:grid-cols-[auto_12.5em_1fr]"
               >
                 <span
                   aria-hidden
                   className={cn(
-                    "mt-[0.28em] grid h-[1em] w-[1em] place-items-center rounded-[3px] border transition-colors duration-300",
+                    "mt-[0.28em] grid h-[1em] w-[1em] place-items-center border transition-colors duration-300",
                     picked
-                      ? "border-[rgb(150_190_255)] bg-[rgb(150_190_255)]"
+                      ? "border-accent bg-accent"
                       : needed
-                        ? "border-[rgb(150_190_255/0.8)]"
-                        : "border-[rgb(228_232_238/0.4)] group-hover:border-[rgb(228_232_238/0.8)]",
+                        ? "border-accent/80"
+                        : "border-ink/40 group-hover:border-ink/80",
                   )}
                 >
                   {picked && (
                     // biome-ignore lint/a11y/noSvgWithoutTitle: 装飾。状態は aria-pressed で伝えている
-                    <svg viewBox="0 0 10 10" className="h-[0.62em] w-[0.62em]" fill="none" stroke="rgb(20 24 32)">
+                    <svg viewBox="0 0 10 10" className="h-[0.62em] w-[0.62em]" fill="none" stroke="#fff">
                       <path d="M1.5 5.2l2.4 2.4 4.6-5" strokeWidth="1.6" />
                     </svg>
                   )}
-                  {needed && <span className="h-[0.36em] w-[0.36em] rounded-[1px] bg-[rgb(150_190_255)]" />}
+                  {needed && <span className="h-[0.36em] w-[0.36em] bg-accent" />}
                 </span>
                 <span className="flex flex-wrap items-baseline gap-x-[0.7em]">
                   <span
                     className={cn(
                       "font-mono font-medium transition-colors duration-300",
-                      !installed.has(pack.name) && "text-[rgb(228_232_238/0.6)]",
+                      !installed.has(pack.name) && "text-sub",
                     )}
                   >
                     {pack.name}
                   </span>
                   {needed && (
                     <motion.span
-                      className="text-[0.76em] text-[rgb(150_190_255)]"
+                      className="text-[0.76em] text-accent"
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       transition={{ duration: 0.4 }}
@@ -183,7 +219,7 @@ export function ClaudeCodeVisual({ active }: { active: boolean }) {
                 <span
                   className={cn(
                     "col-start-2 text-[0.82em] transition-colors duration-300 [@container(min-width:520px)]:col-start-3 [@container(min-width:520px)]:pt-[0.12em]",
-                    installed.has(pack.name) ? "text-[rgb(228_232_238/0.72)]" : "text-[rgb(228_232_238/0.4)]",
+                    installed.has(pack.name) ? "text-ink/80" : "text-sub",
                   )}
                 >
                   {pack.items}
@@ -193,47 +229,6 @@ export function ClaudeCodeVisual({ active }: { active: boolean }) {
           );
         })}
       </ul>
-
-      <div>
-        <p className="break-all font-mono text-[clamp(10.5px,1.72cqw,13.5px)] leading-[1.6] text-[rgb(228_232_238/0.72)]">
-          {INSTALL}
-          <span className="text-[rgb(150_190_255)]">{option}</span>
-        </p>
-        <div className="mb-[clamp(0.6rem,2.4cqh,1rem)] mt-[clamp(0.4rem,1.6cqh,0.9rem)] flex items-center justify-between gap-3 text-[clamp(11px,1.5cqw,14px)]">
-          {ordered.length > 0 ? (
-            <dl className="flex flex-wrap gap-x-[0.9em] text-[rgb(228_232_238/0.6)]">
-              {COUNTED.map((kind) => (
-                <div key={kind} className="flex items-baseline gap-x-[0.4em]">
-                  <dt>{kind}</dt>
-                  <dd className="tabular-nums font-medium text-[rgb(228_232_238)]">
-                    {PACKS.reduce((sum, pack) => sum + (installed.has(pack.name) ? pack[kind] : 0), 0)}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          ) : (
-            <p className="text-[rgb(228_232_238/0.6)]">
-              指定しないときは core・review・dev-flow と、検出した言語の pack が入ります
-            </p>
-          )}
-          <button
-            type="button"
-            onClick={copy}
-            className="shrink-0 border border-[rgb(228_232_238/0.4)] px-3 py-1.5 leading-none transition-colors duration-300 hover:bg-[rgb(228_232_238)] hover:text-[rgb(20_24_32)]"
-          >
-            <span aria-live="polite">
-              {copied ? (
-                "コピーしました"
-              ) : (
-                <>
-                  <span className="sr-only">コマンドを</span>コピー
-                </>
-              )}
-            </span>
-          </button>
-        </div>
-        <DemoTag className="text-[rgb(228_232_238/0.45)]" hint="依存する pack は自動で入ります" />
-      </div>
-    </div>
+    </DemoFrame>
   );
 }

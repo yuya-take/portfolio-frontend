@@ -18,12 +18,12 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function InsaporirePrivacyPage() {
   return (
-    <div className="min-h-screen bg-[#F6F1E8] text-[#1F1B16]">
+    <div className="min-h-screen bg-paper text-ink">
       <main className="mx-auto max-w-2xl px-6 py-16 leading-loose">
-        <p className="mb-10 text-xs tracking-[0.3em] text-[#5C554B]">Insaporire</p>
+        <p className="mb-10 text-xs tracking-[0.3em] text-sub">Insaporire</p>
 
         <h1 className="text-2xl font-semibold tracking-wide">プライバシーポリシー</h1>
-        <p className="mt-2 text-sm text-[#5C554B]">最終更新日: 2026年9月23日</p>
+        <p className="mt-2 text-sm text-sub">最終更新日: 2026年9月23日</p>
 
         <Section title="データの収集について">
           <p>Insaporire は、いかなる個人情報・利用データも収集しません。</p>
@@ -54,18 +54,18 @@ export default function InsaporirePrivacyPage() {
         <Section title="お問い合わせ">
           <p>
             本ポリシーに関するお問い合わせは、
-            <Link className="text-[#8A3F1F] underline" href="/#contact">
+            <Link className="text-ink underline" href="/#contact">
               お問い合わせフォーム
             </Link>
             からご連絡ください。
           </p>
         </Section>
 
-        <hr className="mt-14 border-[#E6DFD2]" />
+        <hr className="mt-14 border-line" />
 
-        <div className="text-[#3A342C]">
+        <div className="text-ink/80">
           <h1 className="mt-14 text-2xl font-semibold tracking-wide">Privacy Policy</h1>
-          <p className="mt-2 text-sm text-[#5C554B]">Last updated: September 23, 2026</p>
+          <p className="mt-2 text-sm text-sub">Last updated: September 23, 2026</p>
 
           <Section title="Data Collection">
             <p>Insaporire does not collect any personal information or usage data.</p>
@@ -97,7 +97,7 @@ export default function InsaporirePrivacyPage() {
           <Section title="Contact">
             <p>
               For questions about this policy, please reach out via the{" "}
-              <Link className="text-[#8A3F1F] underline" href="/#contact">
+              <Link className="text-ink underline" href="/#contact">
                 contact form
               </Link>
               .
@@ -105,7 +105,7 @@ export default function InsaporirePrivacyPage() {
           </Section>
         </div>
 
-        <p className="mt-16 text-sm text-[#5C554B]">
+        <p className="mt-16 text-sm text-sub">
           <Link className="underline" href="/insaporire">
             サポートページへ戻る
           </Link>

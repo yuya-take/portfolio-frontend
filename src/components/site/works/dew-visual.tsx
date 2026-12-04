@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DemoTag, type Rgb, Segmented, mixRgb } from "./shared";
+import { DemoFrame, type Rgb, SMALL, Segmented, cn, mixRgb } from "./shared";
 
 /**
  * Dew：水やりの間隔を設定させない。「水をあげた」の 1 タップと、
@@ -150,14 +150,13 @@ export function DewVisual({ active }: { active: boolean }) {
   }, [active, auto, asking, dryness, water, answer]);
 
   const ring = 2 * Math.PI * 96;
-  const accent = due ? "rgb(191 122 48)" : "rgb(61 90 69)";
+  // 水やりの日が来たら、差し色から琥珀色に変えて知らせる
+  const accent = due ? "rgb(176 106 20)" : "rgb(var(--accent))";
 
   return (
-    <div className="flex h-full flex-col justify-between p-[clamp(1.1rem,4.5cqw,2.75rem)] text-[rgb(31_29_26)]">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-[clamp(1.05rem,2.5cqw,1.5rem)] font-semibold leading-none tracking-[-0.01em] text-[rgb(61_90_69)]">
-          Dew
-        </span>
+    <DemoFrame
+      title="Dew"
+      control={
         <Segmented
           label="季節"
           options={Object.keys(SEASONS) as Season[]}
@@ -166,96 +165,9 @@ export function DewVisual({ active }: { active: boolean }) {
             setAuto(false);
             setSeason(value);
           }}
-          className="bg-[rgb(61_90_69/0.09)]"
-          activeClassName="bg-[rgb(61_90_69)] text-[rgb(250_248_243)]"
         />
-      </div>
-
-      {/* 狭いときは「鉢・残り日数／内訳」の 2 段、広いときは鉢の右に残り日数と内訳を積む */}
-      <div className="grid min-h-0 flex-1 grid-cols-[auto_1fr] content-center items-center gap-x-[5cqw] gap-y-[3cqh] py-[2cqh] [grid-template-areas:'plant_count''detail_detail'] [@container(min-width:520px)]:[grid-template-areas:'plant_count''plant_detail'] [@container(min-width:520px)]:[grid-template-rows:1fr_1fr]">
-        <div className="relative aspect-square w-[min(38cqw,34cqh)] [grid-area:plant] [@container(min-width:520px)]:w-[min(44cqw,56cqh)]">
-          {/* 土が乾いていく進み具合 */}
-          {/* biome-ignore lint/a11y/noSvgWithoutTitle: 装飾。aria-hidden で読み上げから外している */}
-          <svg viewBox="0 0 200 200" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
-            <circle cx="100" cy="100" r="96" fill="none" stroke="rgb(61 90 69 / 0.12)" strokeWidth="2" />
-            <circle
-              cx="100"
-              cy="100"
-              r="96"
-              fill="none"
-              stroke={accent}
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeDasharray={ring}
-              strokeDashoffset={ring * (1 - Math.min(dryness, 1))}
-              style={{ transition: "stroke-dashoffset 0.4s linear, stroke 0.6s" }}
-            />
-          </svg>
-          <div className="absolute inset-[13%]">
-            <Plant dryness={dryness} splash={splash} />
-          </div>
-        </div>
-
-        <div className="min-w-0 [grid-area:count] [@container(min-width:520px)]:self-end">
-          <p className="text-[clamp(11px,1.12cqw,14.5px)] tracking-[0.14em] text-[rgb(133_128_111)]">
-            バジル ・ 次の水やりまで
-          </p>
-          <p
-            className="mt-2 flex h-[clamp(3.2rem,15cqw,9rem)] items-baseline gap-2 leading-none"
-            style={{ color: accent }}
-          >
-            {due ? (
-              <span className="self-center font-mincho text-[clamp(1.9rem,8cqw,4.6rem)] font-medium tracking-[0.06em]">
-                きょう
-              </span>
-            ) : (
-              <>
-                <span className="font-mincho text-[clamp(0.85rem,2.6cqw,1.5rem)] font-medium">あと</span>
-                <span className="tabular-nums text-[clamp(3.2rem,15cqw,9rem)] font-extralight tracking-[-0.04em]">
-                  {remaining}
-                </span>
-                <span className="font-mincho text-[clamp(0.85rem,2.6cqw,1.5rem)] font-medium">日</span>
-              </>
-            )}
-          </p>
-        </div>
-
-        <dl className="min-w-0 space-y-2 border-t border-[rgb(31_29_26/0.12)] pt-3 text-[clamp(11.5px,1.2cqw,15.5px)] tracking-[0.06em] [grid-area:detail] [@container(min-width:520px)]:self-start">
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-[rgb(133_128_111)]">学習した間隔</dt>
-            <dd className="tabular-nums whitespace-nowrap font-medium">
-              <motion.span
-                key={base}
-                className="inline-block"
-                initial={{ y: 8, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-              >
-                {base.toFixed(1)}
-              </motion.span>{" "}
-              日
-            </dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-[rgb(133_128_111)]">季節の補正（{season}）</dt>
-            <dd className="tabular-nums whitespace-nowrap font-medium">× {SEASONS[season].toFixed(2)}</dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-[rgb(133_128_111)]">これまでの間隔</dt>
-            <dd className="tabular-nums flex items-center gap-1.5 whitespace-nowrap font-medium">
-              {history.map((days, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: 並びがそのまま履歴の順
-                <span key={i} className="flex items-center gap-1.5">
-                  {i > 0 && <span className="h-px w-2 bg-[rgb(31_29_26/0.25)]" />}
-                  {days}日
-                </span>
-              ))}
-            </dd>
-          </div>
-        </dl>
-      </div>
-
-      <div>
+      }
+      footer={
         <div className="relative mb-4 flex min-h-[78px] items-end [@container(min-width:520px)]:min-h-[48px]">
           <AnimatePresence mode="wait" initial={false}>
             {asking ? (
@@ -267,7 +179,7 @@ export function DewVisual({ active }: { active: boolean }) {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.35 }}
               >
-                <span className="mr-1 w-full text-[clamp(11px,1.12cqw,14.5px)] tracking-[0.08em] text-[rgb(133_128_111)] [@container(min-width:520px)]:w-auto">
+                <span className={cn(SMALL, "mr-1 w-full text-sub [@container(min-width:520px)]:w-auto")}>
                   土はどうでしたか？（任意）
                 </span>
                 {ANSWERS.map((choice, i) => (
@@ -278,7 +190,7 @@ export function DewVisual({ active }: { active: boolean }) {
                       setAuto(false);
                       answer(i);
                     }}
-                    className="rounded-full border border-[rgb(61_90_69/0.35)] px-3 py-2 text-[clamp(11.5px,1.2cqw,15.5px)] leading-none text-[rgb(61_90_69)] transition-colors duration-300 hover:bg-[rgb(61_90_69)] hover:text-[rgb(250_248_243)]"
+                    className="border border-accent/40 px-3 py-2 text-[clamp(11.5px,1.2cqw,15.5px)] leading-none text-accent transition-colors duration-300 hover:bg-accent hover:text-white"
                   >
                     {choice.label}
                   </button>
@@ -299,26 +211,104 @@ export function DewVisual({ active }: { active: boolean }) {
                     setAuto(false);
                     water();
                   }}
-                  className="relative flex shrink-0 items-center gap-2.5 rounded-full bg-[rgb(61_90_69)] py-3.5 pl-4 pr-5 text-[clamp(13px,1.35cqw,16.5px)] font-medium leading-none text-[rgb(250_248_243)] transition-transform duration-300 active:scale-95"
+                  className="relative flex shrink-0 items-center gap-2.5 bg-accent py-3.5 pl-4 pr-5 text-[clamp(13px,1.35cqw,16.5px)] font-medium leading-none text-white transition-transform duration-300 active:scale-95"
                 >
-                  {due && (
-                    <span className="absolute inset-0 animate-ping rounded-full bg-[rgb(61_90_69/0.35)] [animation-duration:1.8s]" />
-                  )}
+                  {due && <span className="absolute inset-0 animate-ping bg-accent/35 [animation-duration:1.8s]" />}
                   {/* biome-ignore lint/a11y/noSvgWithoutTitle: 装飾。aria-hidden で読み上げから外している */}
                   <svg viewBox="0 0 16 16" className="relative h-3.5 w-3.5" fill="currentColor" aria-hidden>
                     <path d="M8 1 C 5 5.5, 3.5 7.5, 3.5 10 a4.5 4.5 0 0 0 9 0 C 12.5 7.5, 11 5.5, 8 1 Z" />
                   </svg>
                   <span className="relative">水をあげた</span>
                 </button>
-                <p className="text-[clamp(11.5px,1.2cqw,15.5px)] leading-relaxed tracking-[0.04em] text-[rgb(133_128_111)]">
+                <p className="text-[clamp(11.5px,1.2cqw,15.5px)] leading-relaxed text-sub">
                   {note ?? "間隔を決める欄はありません。記録するだけで、株ごとに学習します。"}
                 </p>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
-        <DemoTag className="text-[rgb(31_29_26/0.45)]" hint="水をあげて、季節を変えてみてください" />
+      }
+      hint="水をあげて、季節を変えてみてください"
+    >
+      {/* 狭いときは「鉢・残り日数／内訳」の 2 段、広いときは鉢の右に残り日数と内訳を積む */}
+      <div className="grid min-h-0 flex-1 grid-cols-[auto_1fr] content-center items-center gap-x-[5cqw] gap-y-[3cqh] py-[2cqh] [grid-template-areas:'plant_count''detail_detail'] [@container(min-width:520px)]:[grid-template-areas:'plant_count''plant_detail'] [@container(min-width:520px)]:[grid-template-rows:1fr_1fr]">
+        <div className="relative aspect-square w-[min(38cqw,34cqh)] [grid-area:plant] [@container(min-width:520px)]:w-[min(44cqw,56cqh)]">
+          {/* 土が乾いていく進み具合 */}
+          {/* biome-ignore lint/a11y/noSvgWithoutTitle: 装飾。aria-hidden で読み上げから外している */}
+          <svg viewBox="0 0 200 200" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
+            <circle cx="100" cy="100" r="96" fill="none" stroke="rgb(25 23 20 / 0.1)" strokeWidth="2" />
+            <circle
+              cx="100"
+              cy="100"
+              r="96"
+              fill="none"
+              stroke={accent}
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray={ring}
+              strokeDashoffset={ring * (1 - Math.min(dryness, 1))}
+              style={{ transition: "stroke-dashoffset 0.4s linear, stroke 0.6s" }}
+            />
+          </svg>
+          <div className="absolute inset-[13%]">
+            <Plant dryness={dryness} splash={splash} />
+          </div>
+        </div>
+
+        <div className="min-w-0 [grid-area:count] [@container(min-width:520px)]:self-end">
+          <p className={cn(SMALL, "text-sub")}>バジル ・ 次の水やりまで</p>
+          <p
+            className="mt-2 flex h-[clamp(3.2rem,15cqw,9rem)] items-baseline gap-2 leading-none"
+            style={{ color: accent }}
+          >
+            {due ? (
+              <span className="self-center text-[clamp(1.9rem,8cqw,4.6rem)] font-medium">きょう</span>
+            ) : (
+              <>
+                <span className="text-[clamp(0.85rem,2.6cqw,1.5rem)] font-medium">あと</span>
+                <span className="tabular-nums text-[clamp(3.2rem,15cqw,9rem)] font-extralight tracking-[-0.04em]">
+                  {remaining}
+                </span>
+                <span className="text-[clamp(0.85rem,2.6cqw,1.5rem)] font-medium">日</span>
+              </>
+            )}
+          </p>
+        </div>
+
+        <dl className="min-w-0 space-y-2 border-t border-ink/15 pt-3 text-[clamp(11.5px,1.2cqw,15.5px)] [grid-area:detail] [@container(min-width:520px)]:self-start">
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-sub">学習した間隔</dt>
+            <dd className="tabular-nums whitespace-nowrap font-medium">
+              <motion.span
+                key={base}
+                className="inline-block"
+                initial={{ y: 8, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ duration: 0.5 }}
+              >
+                {base.toFixed(1)}
+              </motion.span>{" "}
+              日
+            </dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-sub">季節の補正（{season}）</dt>
+            <dd className="tabular-nums whitespace-nowrap font-medium">× {SEASONS[season].toFixed(2)}</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-sub">これまでの間隔</dt>
+            <dd className="tabular-nums flex items-center gap-1.5 whitespace-nowrap font-medium">
+              {history.map((days, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: 並びがそのまま履歴の順
+                <span key={i} className="flex items-center gap-1.5">
+                  {i > 0 && <span className="h-px w-2 bg-ink/25" />}
+                  {days}日
+                </span>
+              ))}
+            </dd>
+          </div>
+        </dl>
       </div>
-    </div>
+    </DemoFrame>
   );
 }

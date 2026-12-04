@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DemoTag, type Rgb, Segmented, mixRgb } from "./shared";
+import { DemoFrame, type Rgb, SMALL, Segmented, cn, mixRgb } from "./shared";
 
 /**
  * Latent：アイデアは温度を持ち、放っておくと指数関数的に冷めて色が薄れる。
@@ -76,21 +76,26 @@ export function LatentVisual({ active }: { active: boolean }) {
   }, [active, surfaced, ignite]);
 
   return (
-    <div className="flex h-full flex-col justify-between p-[clamp(1.1rem,4.5cqw,2.75rem)] text-[rgb(61_56_51)]">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-[clamp(1.05rem,2.5cqw,1.5rem)] font-semibold leading-none tracking-[-0.01em]">
-          Latent
-        </span>
-        <Segmented
-          label="冷める速さ"
-          options={Object.keys(SPEEDS) as Speed[]}
-          value={speed}
-          onChange={setSpeed}
-          className="bg-[rgb(61_56_51/0.07)]"
-          activeClassName="bg-[rgb(61_56_51)] text-[rgb(247_244_238)]"
-        />
-      </div>
-
+    <DemoFrame
+      title="Latent"
+      control={
+        <Segmented label="冷める速さ" options={Object.keys(SPEEDS) as Speed[]} value={speed} onChange={setSpeed} />
+      }
+      footer={
+        <div className="mb-3 flex items-center gap-3 text-[clamp(10px,0.95cqw,12.5px)] text-sub">
+          <span>温</span>
+          <span
+            aria-hidden
+            className="h-[3px] flex-1"
+            style={{
+              background: `linear-gradient(to right, rgb(${WARM.join(" ")}), rgb(${COLD.join(" ")} / 0.35))`,
+            }}
+          />
+          <span>冷</span>
+        </div>
+      }
+      hint="なぞると、再燃します"
+    >
       <ul className="-my-1">
         {IDEAS.map((idea, i) => {
           const temp = temps[i];
@@ -136,11 +141,11 @@ export function LatentVisual({ active }: { active: boolean }) {
                 >
                   {idea.text}
                 </span>
-                <span className="relative flex shrink-0 items-center gap-2 text-[clamp(11px,1.12cqw,14.5px)] tracking-[0.08em] text-[rgb(61_56_51/0.5)]">
+                <span className={cn(SMALL, "relative flex shrink-0 items-center gap-2 text-sub")}>
                   <AnimatePresence>
                     {isSurfaced && (
                       <motion.span
-                        className="rounded-full border border-[rgb(178_78_22/0.5)] px-2 py-1 text-[clamp(10px,0.95cqw,12.5px)] leading-none text-[rgb(178_78_22)]"
+                        className="border border-accent/50 px-2 py-1 text-[clamp(10px,0.95cqw,12.5px)] leading-none text-accent"
                         initial={{ opacity: 0, x: 8 }}
                         animate={{ opacity: 1, x: 0 }}
                         exit={{ opacity: 0, x: 8 }}
@@ -152,26 +157,11 @@ export function LatentVisual({ active }: { active: boolean }) {
                   <span className="tabular-nums">{ageLabel(ages[i])}</span>
                 </span>
               </button>
-              <span aria-hidden className="block h-px bg-[rgb(61_56_51/0.1)]" />
+              <span aria-hidden className="block h-px bg-ink/10" />
             </li>
           );
         })}
       </ul>
-
-      <div>
-        <div className="mb-3 flex items-center gap-3 text-[clamp(10px,0.95cqw,12.5px)] tracking-[0.12em] text-[rgb(61_56_51/0.55)]">
-          <span>温</span>
-          <span
-            aria-hidden
-            className="h-[3px] flex-1 rounded-full"
-            style={{
-              background: `linear-gradient(to right, rgb(${WARM.join(" ")}), rgb(${COLD.join(" ")} / 0.35))`,
-            }}
-          />
-          <span>冷</span>
-        </div>
-        <DemoTag className="text-[rgb(61_56_51/0.5)]" hint="なぞると、再燃します" />
-      </div>
-    </div>
+    </DemoFrame>
   );
 }

@@ -52,9 +52,9 @@ const faqs = [
 
 export default function DewSupportPage() {
   return (
-    <div className="min-h-screen bg-[#FAF8F3] text-[#1F1D1A]">
+    <div className="min-h-screen bg-paper text-ink">
       <main className="mx-auto max-w-2xl px-6 py-16 leading-loose">
-        <p className="mb-10 text-xs tracking-[0.3em] text-[#85806F]">Dew</p>
+        <p className="mb-10 text-xs tracking-[0.3em] text-sub">Dew</p>
         <h1 className="text-2xl font-semibold tracking-wide">Dew サポート</h1>
         <p className="mt-6 text-[15px]">
           Dew は、鉢植えのハーブ・野菜の水やりを管理する iOS
@@ -74,13 +74,13 @@ export default function DewSupportPage() {
         <h2 className="mt-12 text-base font-semibold tracking-wide">お問い合わせ</h2>
         <p className="mt-2 text-[15px]">
           不具合のご報告やご要望は、
-          <Link className="text-[#3D5A45] underline" href="/#contact">
+          <Link className="text-ink underline" href="/#contact">
             お問い合わせフォーム
           </Link>
           からお送りください。
         </p>
 
-        <p className="mt-16 text-sm text-[#85806F]">
+        <p className="mt-16 text-sm text-sub">
           <Link className="underline" href="/dew/privacy">
             プライバシーポリシー
           </Link>

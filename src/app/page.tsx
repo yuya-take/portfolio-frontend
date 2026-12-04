@@ -6,7 +6,7 @@ import {
   GOOGLE_FORM_URL,
   type Project,
   type ProjectLink,
-  chapters,
+  about,
   contact,
   facts,
   profile,
@@ -22,12 +22,16 @@ const nav = [
   { id: "contact", label: "Contact" },
 ];
 
-const INK = [17, 17, 17] as const;
+const INK = [25, 23, 20] as const;
 const WHITE = [255, 255, 255] as const;
 
 const container = "mx-auto w-full max-w-[1280px] px-5 md:px-10";
 /** ページ全体で使う左右 2 段。狭い画面では 1 段に畳む */
-const columns = "grid gap-y-10 lg:grid-cols-2 lg:gap-x-20";
+const columns = "grid gap-y-10 lg:grid-cols-12 lg:gap-x-12";
+const left = "lg:col-span-5";
+const right = "lg:col-span-7";
+/** 四角いボタン。白地でも黒地でも、文字色（currentColor）で枠を引く */
+const button = "inline-flex items-center gap-3 border px-5 py-3 leading-normal transition-colors duration-300";
 
 // JS が無効でも、動きの初期状態（透明・ずらし）のまま隠れてしまわないようにする
 const noScriptStyle = `[style*="opacity"]{opacity:1!important}[style*="transform"]{transform:none!important}`;
@@ -69,10 +73,7 @@ function SiteLink({ href, className, children }: { href: string; className: stri
 
 function ProjectButton({ link }: { link: ProjectLink }) {
   return (
-    <SiteLink
-      href={link.href}
-      className="group inline-flex items-center gap-3 border border-card-fg/40 px-5 py-3 leading-normal transition-colors duration-300 hover:bg-card-fg hover:text-card-bg"
-    >
+    <SiteLink href={link.href} className={`group ${button} border-ink/40 hover:bg-ink hover:text-white`}>
       {link.label}
       {/* biome-ignore lint/a11y/noSvgWithoutTitle: 装飾。aria-hidden で読み上げから外している */}
       <svg
@@ -89,68 +90,40 @@ function ProjectButton({ link }: { link: ProjectLink }) {
   );
 }
 
-function ProjectBand({ project }: { project: Project }) {
-  const { theme, link, subLink } = project;
+/** 案件 1 件。左に短い説明、右にデモ。どの案件も同じ組み方にする */
+function ProjectRow({ project }: { project: Project }) {
+  const { link, subLink } = project;
 
   return (
     <article
       aria-labelledby={`project-${project.slug}`}
-      className="bg-card-bg text-card-fg"
-      style={
-        {
-          "--card-bg": theme.bg,
-          "--card-fg": theme.fg,
-          "--card-accent": theme.accent,
-          "--card-panel": theme.panel,
-        } as React.CSSProperties
-      }
+      className={`${columns} border-t border-line py-12 first:border-t-0 first:pt-0 md:py-16`}
+      style={{ "--accent": project.accent } as React.CSSProperties}
     >
-      <div className={`${container} grid gap-y-10 py-14 md:py-20 lg:grid-cols-12 lg:gap-x-12`}>
-        <Reveal className="flex flex-col lg:col-span-5">
-          <h3
-            id={`project-${project.slug}`}
-            className={`flex flex-wrap items-baseline gap-x-4 gap-y-2 font-semibold leading-none tracking-[-0.03em] ${
-              // 長い名前は、途中で折り返さない大きさまで下げる
-              project.name.length > 14 ? "text-[clamp(2rem,3.7vw,3.25rem)]" : "text-[clamp(2.5rem,4.6vw,4rem)]"
-            }`}
-          >
-            {project.name}
-            {project.status && (
-              <span className="text-[13px] font-normal tracking-normal text-card-accent">{project.status}</span>
-            )}
-          </h3>
-          <p className="display mt-6 text-balance text-[clamp(1.1rem,1.55vw,1.35rem)] leading-[1.75]">
-            {project.tagline}
-          </p>
-          <p className="mt-5 text-sm leading-[1.95] text-card-fg/75">{project.description}</p>
-          <dl className="mt-7 text-[13px] leading-relaxed">
-            {project.features.map((feature) => (
-              <div
-                key={feature.title}
-                className="grid gap-x-4 gap-y-0.5 border-t border-card-fg/15 py-3 sm:grid-cols-[10.5em_1fr]"
-              >
-                <dt className="font-semibold text-card-accent">{feature.title}</dt>
-                <dd className="text-card-fg/75">{feature.desc}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="mt-auto flex flex-wrap items-end justify-between gap-x-6 gap-y-5 pt-10">
-            <p className="text-[13px] tracking-normal text-card-fg/60">{project.tech.join(" / ")}</p>
-            {link && (
-              <div className="flex flex-wrap items-baseline gap-x-6 gap-y-3">
-                <ProjectButton link={link} />
-                {subLink && (
-                  <SiteLink href={subLink.href} className="link text-[13px] tracking-normal text-card-fg/75">
-                    {subLink.label}
-                  </SiteLink>
-                )}
-              </div>
+      <Reveal className={left}>
+        <h3
+          id={`project-${project.slug}`}
+          className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[1.75rem] font-semibold leading-tight tracking-[-0.01em]"
+        >
+          {project.name}
+          {project.status && <span className="text-[13px] font-normal tracking-normal text-sub">{project.status}</span>}
+        </h3>
+        <p className="mt-4 text-[17px] leading-[1.8]">{project.summary}</p>
+        <p className="mt-2 text-sm leading-[1.95] text-sub">{project.detail}</p>
+        <p className="mt-6 text-[13px] tracking-normal text-sub">{project.tech.join(" / ")}</p>
+        {link && (
+          <div className="mt-6 flex flex-wrap items-baseline gap-x-6 gap-y-3">
+            <ProjectButton link={link} />
+            {subLink && (
+              <SiteLink href={subLink.href} className="link text-[13px] tracking-normal text-sub">
+                {subLink.label}
+              </SiteLink>
             )}
           </div>
-        </Reveal>
-        <div className="lg:col-span-7">
-          <ProjectVisual slug={project.slug} />
-        </div>
+        )}
+      </Reveal>
+      <div className={right}>
+        <ProjectVisual slug={project.slug} />
       </div>
     </article>
   );
@@ -197,8 +170,9 @@ export default function Home() {
             <Lines
               lines={profile.tagline}
               delay={0.15}
-              className="display mt-4 text-[7vw] leading-[1.5] sm:text-[clamp(2.4rem,5.6vw,4.75rem)] sm:leading-[1.42]"
+              className="display mt-4 text-[5.7vw] leading-[1.5] sm:text-[clamp(2.4rem,5.6vw,4.75rem)] sm:leading-[1.42]"
             />
+            <p className="mt-6 md:mt-8 md:text-[17px]">{profile.lead}</p>
             <div className="mt-10 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 border-t border-ink/15 pt-5 md:mt-14">
               <ProfileLinks />
               <p className="text-[13px] text-sub">
@@ -214,7 +188,7 @@ export default function Home() {
           <section id="about" aria-labelledby="about-title" className={`${container} scroll-mt-6 pt-24 md:pt-36`}>
             <SectionTitle id="about">About</SectionTitle>
             <div className={`${columns} mt-10 md:mt-14`}>
-              <Reveal>
+              <Reveal className={left}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- GitHub のアイコンをそのまま出すだけなので最適化は通さない */}
                 <img
                   src={profile.avatar}
@@ -223,7 +197,14 @@ export default function Home() {
                   height={200}
                   className="h-[200px] w-[200px] bg-line object-cover"
                 />
-                <dl className="mt-8 grid grid-cols-[5em_1fr] gap-y-1">
+              </Reveal>
+              <Reveal className={`max-w-[40em] lg:-mt-1.5 ${right}`}>
+                <div className="space-y-5">
+                  {about.map((paragraph) => (
+                    <p key={paragraph}>{paragraph}</p>
+                  ))}
+                </div>
+                <dl className="mt-8 grid grid-cols-[5em_1fr] gap-y-1 border-t border-line pt-6">
                   {facts.map((fact) => (
                     <div key={fact.label} className="contents">
                       <dt className="text-sub">{fact.label}</dt>
@@ -232,38 +213,26 @@ export default function Home() {
                   ))}
                 </dl>
               </Reveal>
-              <div className="max-w-[44em] space-y-10 lg:-mt-1.5">
-                {chapters.map((chapter) => (
-                  <Reveal key={chapter.title}>
-                    <h3 className="font-semibold tracking-normal">{chapter.title}</h3>
-                    <p className="mt-2">{chapter.body}</p>
-                  </Reveal>
-                ))}
-              </div>
             </div>
           </section>
 
-          <section id="projects" aria-labelledby="projects-title" className="scroll-mt-6 pt-24 md:pt-36">
-            <div className={container}>
-              <SectionTitle id="projects">Projects</SectionTitle>
-            </div>
+          <section id="projects" aria-labelledby="projects-title" className={`${container} scroll-mt-6 pt-24 md:pt-36`}>
+            <SectionTitle id="projects">Projects</SectionTitle>
             <div className="mt-10 md:mt-14">
               {projects.map((project) => (
-                <ProjectBand key={project.slug} project={project} />
+                <ProjectRow key={project.slug} project={project} />
               ))}
             </div>
           </section>
 
-          <section id="skills" aria-labelledby="skills-title" className={`${container} scroll-mt-6 pt-24 md:pt-36`}>
+          <section id="skills" aria-labelledby="skills-title" className={`${container} scroll-mt-6 pt-12 md:pt-20`}>
             <SectionTitle id="skills">Skills</SectionTitle>
             <dl className="mt-4 md:mt-8">
               {skillGroups.map((group, i) => (
                 <Reveal key={group.name} delay={i * 0.04} className="border-t border-line first:border-t-0">
-                  <div className="grid gap-y-2 py-6 lg:grid-cols-2 lg:items-baseline lg:gap-x-20">
-                    <dt className="text-sub">{group.name}</dt>
-                    <dd className="text-lg leading-[1.7] tracking-normal md:text-xl md:leading-[1.7]">
-                      {group.skills.join(" / ")}
-                    </dd>
+                  <div className="grid gap-y-1 py-5 lg:grid-cols-12 lg:items-baseline lg:gap-x-12">
+                    <dt className={`text-sub ${left}`}>{group.name}</dt>
+                    <dd className={right}>{group.skills.join(" / ")}</dd>
                   </div>
                 </Reveal>
               ))}
@@ -289,10 +258,12 @@ export default function Home() {
               className="display mt-10 text-[5.6vw] leading-[1.7] sm:text-[clamp(1.6rem,3.4vw,2.75rem)] md:mt-14"
             />
             <Reveal delay={0.2}>
-              <p className="mt-6 text-white/70">{contact.note}</p>
-              <ProfileLinks className="mt-5" />
+              <ProfileLinks className="mt-8" />
               <div className="mt-10 max-w-[640px]">
-                <ContactForm src={GOOGLE_FORM_URL} />
+                <ContactForm
+                  src={GOOGLE_FORM_URL}
+                  className={`${button} border-white/60 hover:bg-white hover:text-ink`}
+                />
               </div>
             </Reveal>
           </div>

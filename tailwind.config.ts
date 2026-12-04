@@ -7,16 +7,13 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: "#111111",
-        sub: "#666666",
-        line: "#e3e3e3",
-        // 案件ごとに差し替わる配色（projects[].theme）
-        card: {
-          bg: "rgb(var(--card-bg) / <alpha-value>)",
-          fg: "rgb(var(--card-fg) / <alpha-value>)",
-          accent: "rgb(var(--card-accent) / <alpha-value>)",
-          panel: "rgb(var(--card-panel) / <alpha-value>)",
-        },
+        // 墨と紙。地は生成り、文字は墨、デモは明るい紙（globals.css の .sheet）に載せる
+        paper: "#efebe2",
+        ink: "#191714",
+        sub: "#625d55",
+        line: "#d8d2c5",
+        // 案件ごとの差し色（projects[].accent）。デモの中の、いちばん見せたい箇所にだけ使う
+        accent: "rgb(var(--accent) / <alpha-value>)",
       },
       fontFamily: {
         // Web フォントは読み込まず、端末に入っている書体で組む

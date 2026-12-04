@@ -22,12 +22,12 @@ function List({ children }: { children: React.ReactNode }) {
 
 export default function TriplyPrivacyPage() {
   return (
-    <div className="min-h-screen bg-[#F4FBF8] text-[#161D1C]">
+    <div className="min-h-screen bg-paper text-ink">
       <main className="mx-auto max-w-2xl px-6 py-16 leading-loose">
-        <p className="mb-10 text-xs tracking-[0.3em] text-[#6F7977]">Triply</p>
+        <p className="mb-10 text-xs tracking-[0.3em] text-sub">Triply</p>
 
         <h1 className="text-2xl font-semibold tracking-wide">プライバシーポリシー</h1>
-        <p className="mt-2 text-sm text-[#6F7977]">最終更新日: 2026年11月23日</p>
+        <p className="mt-2 text-sm text-sub">最終更新日: 2026年11月23日</p>
 
         <Section title="データの収集について">
           <p>
@@ -106,18 +106,18 @@ export default function TriplyPrivacyPage() {
         <Section title="お問い合わせ">
           <p>
             本ポリシーに関するお問い合わせは、
-            <Link className="text-[#006A60] underline" href="/#contact">
+            <Link className="text-ink underline" href="/#contact">
               お問い合わせフォーム
             </Link>
             からご連絡ください。
           </p>
         </Section>
 
-        <hr className="mt-14 border-[#DAE5E1]" />
+        <hr className="mt-14 border-line" />
 
-        <div className="text-[#3F4947]">
+        <div className="text-ink/80">
           <h1 className="mt-14 text-2xl font-semibold tracking-wide">Privacy Policy</h1>
-          <p className="mt-2 text-sm text-[#6F7977]">Last updated: November 23, 2026</p>
+          <p className="mt-2 text-sm text-sub">Last updated: November 23, 2026</p>
 
           <Section title="Data Collection">
             <p>
@@ -204,7 +204,7 @@ export default function TriplyPrivacyPage() {
           <Section title="Contact">
             <p>
               For questions about this policy, please reach out via the{" "}
-              <Link className="text-[#006A60] underline" href="/#contact">
+              <Link className="text-ink underline" href="/#contact">
                 contact form
               </Link>
               .
@@ -212,7 +212,7 @@ export default function TriplyPrivacyPage() {
           </Section>
         </div>
 
-        <p className="mt-16 text-sm text-[#6F7977]">
+        <p className="mt-16 text-sm text-sub">
           <Link className="underline" href="/triply">
             サポートページへ戻る
           </Link>

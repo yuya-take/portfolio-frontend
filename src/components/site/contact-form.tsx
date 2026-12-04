@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 /** Google フォームの埋め込み。押すまで読み込まない。/#contact で来たときは最初から開く。 */
-export function ContactForm({ src }: { src: string }) {
+export function ContactForm({ src, className }: { src: string; className: string }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -17,7 +17,7 @@ export function ContactForm({ src }: { src: string }) {
         aria-expanded={open}
         aria-controls="contact-form"
         onClick={() => setOpen((value) => !value)}
-        className="border border-white/60 px-6 py-3 leading-normal transition-colors duration-300 hover:bg-white hover:text-ink"
+        className={className}
       >
         {open ? "フォームを閉じる" : "お問い合わせフォームを開く"}
       </button>

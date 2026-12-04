@@ -32,9 +32,9 @@ const faqs = [
 
 export default function LatentSupportPage() {
   return (
-    <div className="min-h-screen bg-[#f5f2ed] text-[#3d3833]">
+    <div className="min-h-screen bg-paper text-ink">
       <main className="mx-auto max-w-2xl px-6 py-16 leading-loose">
-        <p className="mb-10 text-xs tracking-[0.3em] text-[#8a8378]">Latent</p>
+        <p className="mb-10 text-xs tracking-[0.3em] text-sub">Latent</p>
         <h1 className="text-2xl font-semibold tracking-wide">Latent サポート</h1>
         <p className="mt-6 text-[15px]">
           Latent
@@ -54,13 +54,13 @@ export default function LatentSupportPage() {
         <h2 className="mt-12 text-base font-semibold tracking-wide">お問い合わせ</h2>
         <p className="mt-2 text-[15px]">
           不具合のご報告やご要望は、
-          <Link className="text-[#a4551e] underline" href="/#contact">
+          <Link className="text-ink underline" href="/#contact">
             お問い合わせフォーム
           </Link>
           からお送りください。
         </p>
 
-        <p className="mt-16 text-sm text-[#8a8378]">
+        <p className="mt-16 text-sm text-sub">
           <Link className="underline" href="/latent/privacy">
             プライバシーポリシー
           </Link>

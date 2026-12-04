@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
-import { DemoTag, cn } from "./shared";
+import { DemoFrame, SMALL, cn } from "./shared";
 
 /**
  * ScoreScreen AI：試合を記録すると、スコアボードと打球の分布が埋まっていき、
@@ -101,8 +101,8 @@ function Field({
       role="img"
       aria-label="打球の分布図"
     >
-      <g fill="none" stroke="rgb(var(--card-fg) / 0.22)" strokeWidth="1">
-        <path d="M150 188 L33.3 71.3 A165 165 0 0 1 266.7 71.3 Z" fill="rgb(var(--card-fg) / 0.03)" />
+      <g fill="none" stroke="rgb(25 23 20 / 0.28)" strokeWidth="1">
+        <path d="M150 188 L33.3 71.3 A165 165 0 0 1 266.7 71.3 Z" fill="rgb(25 23 20 / 0.03)" />
         <path d="M82.8 120.8 A95 95 0 0 1 217.2 120.8" strokeDasharray="2 4" />
         <path d="M150 188 L193.8 144.2 L150 100.4 L106.2 144.2 Z" />
       </g>
@@ -119,7 +119,7 @@ function Field({
           width="6"
           height="6"
           transform={`rotate(45 ${x} ${y})`}
-          fill="rgb(var(--card-fg) / 0.85)"
+          fill="rgb(25 23 20 / 0.75)"
         />
       ))}
 
@@ -133,7 +133,7 @@ function Field({
                 y1={HOME.y}
                 x2={dot.x}
                 y2={dot.y}
-                stroke={dot.team === "home" ? "rgb(var(--card-accent))" : "rgb(var(--card-fg))"}
+                stroke={dot.team === "home" ? "rgb(var(--accent))" : "rgb(25 23 20)"}
                 strokeWidth="0.8"
                 initial={{ pathLength: 0, opacity: 0.9 }}
                 animate={{ pathLength: 1, opacity: 0.14 }}
@@ -143,8 +143,8 @@ function Field({
                 cx={dot.x}
                 cy={dot.y}
                 r="3.2"
-                fill={dot.team === "home" ? "rgb(var(--card-accent))" : "rgb(var(--card-panel))"}
-                stroke={dot.team === "home" ? "rgb(var(--card-accent))" : "rgb(var(--card-fg) / 0.8)"}
+                fill={dot.team === "home" ? "rgb(var(--accent))" : "var(--sheet)"}
+                stroke={dot.team === "home" ? "rgb(var(--accent))" : "rgb(25 23 20 / 0.75)"}
                 strokeWidth="1.2"
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
@@ -161,7 +161,7 @@ function Field({
             cy={dot.y}
             r="4"
             fill="none"
-            stroke="rgb(var(--card-accent))"
+            stroke="rgb(var(--accent))"
             strokeWidth="1"
             initial={{ scale: 0.5, opacity: 1 }}
             animate={{ scale: 5, opacity: 0 }}
@@ -171,7 +171,7 @@ function Field({
             cx={dot.x}
             cy={dot.y}
             r="3.6"
-            fill="rgb(var(--card-accent))"
+            fill="rgb(var(--accent))"
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             transition={{ type: "spring", stiffness: 400, damping: 12 }}
@@ -219,32 +219,52 @@ export function ScoreScreenVisual({ active }: { active: boolean }) {
   const status = finished ? "試合終了" : `${Math.floor(step / 2) + 1}回${step % 2 === 0 ? "表" : "裏"}`;
 
   return (
-    <div className="flex h-full flex-col justify-between p-[clamp(1.1rem,4.5cqw,2.75rem)] text-card-fg">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-[clamp(1.05rem,2.5cqw,1.5rem)] font-semibold leading-none tracking-[-0.01em]">
-          ScoreScreen AI
-        </span>
-        <span className="flex items-center gap-2 text-[clamp(11.5px,1.2cqw,15.5px)] tracking-[0.1em] text-card-fg/70">
-          <span
-            className={cn("h-1.5 w-1.5 rounded-full", finished ? "bg-card-fg/40" : "animate-pulse bg-[rgb(255_86_64)]")}
-          />
+    <DemoFrame
+      title="ScoreScreen AI"
+      control={
+        <span className={cn(SMALL, "flex items-center gap-2 text-sub")}>
+          <span className={cn("h-1.5 w-1.5 rounded-full", finished ? "bg-ink/30" : "animate-pulse bg-accent")} />
           {status}
         </span>
-      </div>
-
+      }
+      footer={
+        <div className="mb-4 border-t border-ink/15 pt-[clamp(0.6rem,2cqw,1rem)]">
+          <p className={cn(SMALL, "mb-1.5 text-accent")}>AI レポート</p>
+          {/* 文章の長さぶんの高さを先に確保して、切り替えで上下に揺れないようにする */}
+          <p className="relative text-[clamp(11.5px,2.1cqw,17px)] leading-[1.85]">
+            <span className="invisible" aria-hidden>
+              {game.report}
+            </span>
+            <span
+              className={cn("absolute inset-0 transition-opacity duration-700", finished ? "opacity-0" : "opacity-100")}
+              aria-hidden={finished}
+            >
+              <span className="text-sub">試合を記録しています。終了すると、ここに分析が届きます。</span>
+            </span>
+            <span
+              className={cn("absolute inset-0 transition-opacity duration-700", finished ? "opacity-100" : "opacity-0")}
+              aria-hidden={!finished}
+            >
+              {game.report}
+            </span>
+          </p>
+        </div>
+      }
+      hint="グラウンドをクリックで、安打を記録"
+    >
       {/* スコアボード */}
-      <div className="tabular-nums mt-[2.5cqh] font-mono text-[clamp(10.5px,2.2cqw,20px)] leading-none" aria-hidden>
+      <div className="tabular-nums mt-[2.5cqh] text-[clamp(10.5px,2.2cqw,20px)] leading-none" aria-hidden>
         <div className="grid grid-cols-[3.4em_repeat(9,minmax(0,1fr))_0.8em_repeat(3,minmax(0,1.25fr))] gap-y-[0.75em] text-center">
           <span />
           {Array.from({ length: 9 }, (_, inning) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: 回の並びは固定
-            <span key={inning} className="text-[0.8em] text-card-fg/40">
+            <span key={inning} className="text-[0.8em] text-sub">
               {inning + 1}
             </span>
           ))}
           <span />
           {["R", "H", "E"].map((label) => (
-            <span key={label} className="text-[0.8em] text-card-fg/40">
+            <span key={label} className="text-[0.8em] text-sub">
               {label}
             </span>
           ))}
@@ -252,7 +272,7 @@ export function ScoreScreenVisual({ active }: { active: boolean }) {
           {(["away", "home"] as const).map((team) => {
             const total = totals(team);
             return [
-              <span key={`${team}-name`} className="text-left text-[0.8em] tracking-[0.14em] text-card-fg/60">
+              <span key={`${team}-name`} className="flex h-[1.9em] items-center text-[0.8em] text-sub">
                 {team === "away" ? "AWAY" : "HOME"}
               </span>,
               ...game[team].map((runs, inning) => {
@@ -262,13 +282,13 @@ export function ScoreScreenVisual({ active }: { active: boolean }) {
                     // biome-ignore lint/suspicious/noArrayIndexKey: 回の並びは固定
                     key={`${team}-${inning}`}
                     className={cn(
-                      "relative flex h-[1.9em] items-center justify-center rounded-[3px]",
-                      current && "bg-card-accent/15 ring-1 ring-inset ring-card-accent/60",
+                      "relative flex h-[1.9em] items-center justify-center",
+                      current && "bg-accent/10 ring-1 ring-inset ring-accent/60",
                     )}
                   >
                     {shown(team, inning) ? (
                       <motion.span
-                        className={cn(runs ? "text-card-accent" : "text-card-fg/55")}
+                        className={cn(runs ? "font-medium text-accent" : "text-ink/45")}
                         initial={{ opacity: 0, y: -6 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.3 }}
@@ -276,7 +296,7 @@ export function ScoreScreenVisual({ active }: { active: boolean }) {
                         {runs ?? "x"}
                       </motion.span>
                     ) : (
-                      <span className="text-card-fg/15">·</span>
+                      <span className="text-ink/25">·</span>
                     )}
                   </span>
                 );
@@ -287,7 +307,7 @@ export function ScoreScreenVisual({ active }: { active: boolean }) {
                   key={`${team}-${key}`}
                   className={cn(
                     "flex h-[1.9em] items-center justify-center font-medium",
-                    key === "runs" ? "text-card-accent" : "text-card-fg/85",
+                    key === "runs" ? "text-accent" : "text-ink",
                   )}
                 >
                   {total[key]}
@@ -305,42 +325,17 @@ export function ScoreScreenVisual({ active }: { active: boolean }) {
           extra={extra}
           onHit={(x, y) => setExtra((current) => [...current.slice(-11), { x, y, key: Date.now() }])}
         />
-        <div className="pointer-events-none absolute left-0 top-0 flex flex-col gap-2 text-[clamp(10.5px,1.05cqw,13px)] tracking-[0.06em] text-card-fg/55">
+        <div className="pointer-events-none absolute left-0 top-0 flex flex-col gap-2 text-[clamp(10.5px,1.05cqw,13px)] text-sub">
           <span className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-card-accent" />
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
             Home
           </span>
           <span className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full border border-card-fg/80" />
+            <span className="h-1.5 w-1.5 rounded-full border border-ink/75" />
             Away
           </span>
         </div>
       </div>
-
-      <div>
-        <div className="mb-4 rounded-2xl border border-card-fg/15 bg-card-fg/[0.04] p-[clamp(0.85rem,2.6cqw,1.25rem)]">
-          <p className="mb-2 text-[clamp(10.5px,1.05cqw,13px)] tracking-[0.06em] text-card-accent">AI レポート</p>
-          {/* 文章の長さぶんの高さを先に確保して、切り替えで上下に揺れないようにする */}
-          <p className="relative text-[clamp(11.5px,2.1cqw,17px)] leading-[1.85] tracking-[0.04em]">
-            <span className="invisible" aria-hidden>
-              {game.report}
-            </span>
-            <span
-              className={cn("absolute inset-0 transition-opacity duration-700", finished ? "opacity-0" : "opacity-100")}
-              aria-hidden={finished}
-            >
-              <span className="text-card-fg/40">試合を記録しています。終了すると、ここに分析が届きます。</span>
-            </span>
-            <span
-              className={cn("absolute inset-0 transition-opacity duration-700", finished ? "opacity-100" : "opacity-0")}
-              aria-hidden={!finished}
-            >
-              {game.report}
-            </span>
-          </p>
-        </div>
-        <DemoTag className="text-card-fg/45" hint="グラウンドをクリックで、安打を記録" />
-      </div>
-    </div>
+    </DemoFrame>
   );
 }
