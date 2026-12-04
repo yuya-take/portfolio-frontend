@@ -4,8 +4,8 @@
 
 @layer base {
   html {
-    background: #fff;
-    color: #111;
+    background: #efebe2;
+    color: #191714;
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
   }
@@ -27,6 +27,17 @@
     font-feature-settings: "palt";
     letter-spacing: 0.05em;
     word-break: auto-phrase;
+  }
+
+  /* デモを載せる面。地より明るい紙の色に、案件の差し色（--accent）をごく薄く混ぜる */
+  .sheet {
+    --sheet: #fbfaf6;
+    background: var(--sheet);
+  }
+  @supports (color: color-mix(in srgb, red, blue)) {
+    .sheet {
+      --sheet: color-mix(in srgb, rgb(var(--accent)) 13%, #f6f3ec);
+    }
   }
 
   /* 薄い下線の上に、ホバーで濃い線が左から引かれるリンク */

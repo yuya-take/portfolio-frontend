@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import { useState } from "react";
-import { DemoTag, Segmented, cn } from "./shared";
+import { DemoFrame, Segmented, cn } from "./shared";
 
 /**
  * Triply：旅先で残した日記と支出が 1 本のタイムラインに並び、同じ支出から予算の残りが出る。
@@ -86,9 +86,9 @@ const BY_CATEGORY = CATEGORIES.map((category) => ({
 
 function Bar({ ratio, over, active, delay }: { ratio: number; over?: boolean; active: boolean; delay: number }) {
   return (
-    <span className="block h-[0.42em] overflow-hidden rounded-full bg-[#DDE4E1]">
+    <span className="block h-[0.42em] overflow-hidden bg-ink/10">
       <motion.span
-        className={cn("block h-full origin-left rounded-full", over ? "bg-[#BA1A1A]" : "bg-[#006A60]")}
+        className={cn("block h-full origin-left", over ? "bg-[#BA1A1A]" : "bg-accent")}
         style={{ width: `${Math.min(ratio, 1) * 100}%` }}
         initial={{ scaleX: 0 }}
         animate={{ scaleX: active ? 1 : 0 }}
@@ -122,11 +122,11 @@ function Row({
   );
 }
 
-const ROW = "border-b border-[#BEC9C6]/60";
+const ROW = "border-b border-ink/10";
 // 行の上下の余白。行の多いタイムラインは詰め、予算は広めに取る
 const TIGHT = "py-[clamp(0.3rem,1.05cqh,0.6rem)]";
 const LOOSE = "py-[clamp(0.45rem,2.1cqh,1.1rem)]";
-const MUTED = "text-[#3F4947]/80";
+const MUTED = "text-sub";
 
 function TimelineView({ active }: { active: boolean }) {
   const [filter, setFilter] = useState<Filter>("すべて");
@@ -145,8 +145,8 @@ function TimelineView({ active }: { active: boolean }) {
             className={cn(
               "border-b pb-[0.1em] transition-colors duration-300",
               option === filter
-                ? "border-[#006A60] font-medium text-[#006A60]"
-                : cn("border-transparent hover:text-[#161D1C]", MUTED),
+                ? "border-accent font-medium text-accent"
+                : cn("border-transparent hover:text-ink", MUTED),
             )}
           >
             {option}
@@ -175,7 +175,7 @@ function TimelineView({ active }: { active: boolean }) {
                   ) : (
                     <>
                       <span className="flex min-w-0 items-baseline gap-x-[0.6em]">
-                        <span className="shrink-0 font-medium text-[#7C5800]">{categoryLabel(record.category)}</span>
+                        <span className="shrink-0 font-medium">{categoryLabel(record.category)}</span>
                         <span className={cn("truncate text-[0.9em]", MUTED)}>{record.memo}</span>
                       </span>
                       <span className="tabular-nums font-semibold">{yen(record.amount)}</span>
@@ -227,21 +227,11 @@ export function TriplyVisual({ active }: { active: boolean }) {
   const [view, setView] = useState<View>("タイムライン");
 
   return (
-    <div className="flex h-full flex-col p-[clamp(1.1rem,4.5cqw,2.75rem)] text-[#161D1C]">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-[clamp(1.05rem,2.5cqw,1.5rem)] font-semibold leading-none tracking-[-0.01em] text-[#006A60]">
-          Triply
-        </span>
-        <Segmented
-          label="見方"
-          options={VIEWS}
-          value={view}
-          onChange={setView}
-          className="bg-[#006A60]/10"
-          activeClassName="bg-[#006A60] text-white"
-        />
-      </div>
-
+    <DemoFrame
+      title="Triply"
+      control={<Segmented label="見方" options={VIEWS} value={view} onChange={setView} />}
+      hint="日記と支出を、1 本のタイムラインに"
+    >
       <div className="mt-[clamp(0.6rem,2.6cqh,1.4rem)] text-[clamp(11.5px,2.05cqw,16px)] leading-[1.5]">
         <p className="flex flex-wrap items-baseline justify-between gap-x-4">
           <span className="font-medium">
@@ -276,8 +266,6 @@ export function TriplyVisual({ active }: { active: boolean }) {
       >
         {view === "タイムライン" ? <TimelineView active={active} /> : <BudgetView active={active} />}
       </div>
-
-      <DemoTag className="mt-3 text-[#161D1C]/45" hint="日記と支出を、1 本のタイムラインに" />
-    </div>
+    </DemoFrame>
   );
 }

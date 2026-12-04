@@ -25,15 +25,15 @@ export default function OpengraphImage() {
         display: "flex",
         justifyContent: "space-between",
         padding: 64,
-        background: "#fff",
-        color: "#111",
+        background: "#efebe2",
+        color: "#191714",
       }}
     >
       <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-        <div style={{ display: "flex", fontSize: 30, color: "#666" }}>{profile.role}</div>
+        <div style={{ display: "flex", fontSize: 30, color: "#625d55" }}>{profile.role}</div>
         <div style={{ display: "flex", fontSize: 76, letterSpacing: "-0.02em" }}>{profile.name}</div>
       </div>
-      <div style={{ display: "flex", width: 420, height: 502, background: "#f5f5f3", overflow: "hidden" }}>
+      <div style={{ display: "flex", width: 420, height: 502, background: "#fbfaf6", overflow: "hidden" }}>
         {/* biome-ignore lint/a11y/noSvgWithoutTitle: 画像として書き出される装飾 */}
         <svg width="420" height="502" viewBox="0 0 420 502" fill="none">
           <g transform="rotate(-18 230 230)">
@@ -44,7 +44,7 @@ export default function OpengraphImage() {
                 cy={230 + ring.dy}
                 rx={ring.rx}
                 ry={ring.ry}
-                stroke="#111"
+                stroke="#191714"
                 strokeOpacity={ring.strong ? 0.85 : 0.3}
                 strokeWidth={ring.strong ? 2 : 1.5}
               />

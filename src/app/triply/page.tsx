@@ -59,9 +59,9 @@ const faqs = [
 
 export default function TriplySupportPage() {
   return (
-    <div className="min-h-screen bg-[#F4FBF8] text-[#161D1C]">
+    <div className="min-h-screen bg-paper text-ink">
       <main className="mx-auto max-w-2xl px-6 py-16 leading-loose">
-        <p className="mb-10 text-xs tracking-[0.3em] text-[#6F7977]">Triply</p>
+        <p className="mb-10 text-xs tracking-[0.3em] text-sub">Triply</p>
         <h1 className="text-2xl font-semibold tracking-wide">Triply サポート</h1>
         <p className="mt-6 text-[15px]">
           Triply は、旅の日記と支出を記録する iOS アプリです。旅行ごとに、日記（メモと写真）と支出を 1
@@ -81,13 +81,13 @@ export default function TriplySupportPage() {
         <h2 className="mt-12 text-base font-semibold tracking-wide">お問い合わせ</h2>
         <p className="mt-2 text-[15px]">
           不具合のご報告やご要望は、
-          <Link className="text-[#006A60] underline" href="/#contact">
+          <Link className="text-ink underline" href="/#contact">
             お問い合わせフォーム
           </Link>
           からお送りください。
         </p>
 
-        <p className="mt-16 text-sm text-[#6F7977]">
+        <p className="mt-16 text-sm text-sub">
           <Link className="underline" href="/triply/privacy">
             プライバシーポリシー
           </Link>

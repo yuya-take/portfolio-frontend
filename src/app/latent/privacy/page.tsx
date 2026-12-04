@@ -18,12 +18,12 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function LatentPrivacyPage() {
   return (
-    <div className="min-h-screen bg-[#f5f2ed] text-[#3d3833]">
+    <div className="min-h-screen bg-paper text-ink">
       <main className="mx-auto max-w-2xl px-6 py-16 leading-loose">
-        <p className="mb-10 text-xs tracking-[0.3em] text-[#8a8378]">Latent</p>
+        <p className="mb-10 text-xs tracking-[0.3em] text-sub">Latent</p>
 
         <h1 className="text-2xl font-semibold tracking-wide">プライバシーポリシー</h1>
-        <p className="mt-2 text-sm text-[#8a8378]">最終更新日: 2026年9月17日</p>
+        <p className="mt-2 text-sm text-sub">最終更新日: 2026年9月17日</p>
 
         <Section title="データの収集について">
           <p>Latent は、いかなる個人情報・利用データも収集しません。</p>
@@ -50,18 +50,18 @@ export default function LatentPrivacyPage() {
         <Section title="お問い合わせ">
           <p>
             本ポリシーに関するお問い合わせは、
-            <Link className="text-[#a4551e] underline" href="/#contact">
+            <Link className="text-ink underline" href="/#contact">
               お問い合わせフォーム
             </Link>
             からご連絡ください。
           </p>
         </Section>
 
-        <hr className="mt-14 border-[#e2ddd3]" />
+        <hr className="mt-14 border-line" />
 
-        <div className="text-[#6b655c]">
+        <div className="text-ink/80">
           <h1 className="mt-14 text-2xl font-semibold tracking-wide">Privacy Policy</h1>
-          <p className="mt-2 text-sm text-[#8a8378]">Last updated: September 17, 2026</p>
+          <p className="mt-2 text-sm text-sub">Last updated: September 17, 2026</p>
 
           <Section title="Data Collection">
             <p>Latent does not collect any personal information or usage data.</p>
@@ -84,7 +84,7 @@ export default function LatentPrivacyPage() {
           <Section title="Contact">
             <p>
               For questions about this policy, please reach out via the{" "}
-              <Link className="text-[#a4551e] underline" href="/#contact">
+              <Link className="text-ink underline" href="/#contact">
                 contact form
               </Link>
               .
@@ -92,7 +92,7 @@ export default function LatentPrivacyPage() {
           </Section>
         </div>
 
-        <p className="mt-16 text-sm text-[#8a8378]">
+        <p className="mt-16 text-sm text-sub">
           <Link className="underline" href="/latent">
             サポートページへ戻る
           </Link>

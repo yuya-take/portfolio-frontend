@@ -19,7 +19,7 @@ const visuals: Record<ProjectSlug, (props: { active: boolean }) => React.ReactNo
   "yuya-claude-code": ClaudeCodeVisual,
 };
 
-/** 案件ごとのコンセプトデモ。画面に入っている間だけ動かす。 */
+/** 案件ごとのコンセプトデモ。どの案件も同じ面に載せ、画面に入っている間だけ動かす。 */
 export function ProjectVisual({ slug }: { slug: ProjectSlug }) {
   const ref = useRef<HTMLDivElement>(null);
   const active = useInView(ref, { amount: 0.25 });
@@ -28,7 +28,8 @@ export function ProjectVisual({ slug }: { slug: ProjectSlug }) {
   return (
     <div
       ref={ref}
-      className="relative h-[min(128vw,560px)] overflow-hidden rounded-2xl bg-card-panel [container-type:size] md:h-[620px] lg:h-full lg:min-h-[620px]"
+      // 狭い画面ほど中身が折り返して縦に伸びるので、幅が狭いほど面を高くする
+      className="sheet relative h-[max(min(128vw,560px),calc(900px_-_100vw))] overflow-hidden [container-type:size] sm:h-[620px]"
     >
       <Visual active={active} />
     </div>
