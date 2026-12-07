@@ -999,6 +999,13 @@
   .journey .block:first-child .sum {
     display: none;
   }
+  .journey .pass .title {
+    font-size: 30px;
+  }
+  .journey .sum {
+    margin-top: 8px;
+    font-size: 14px;
+  }
 }
 @media (max-width: 560px) {
   .journey .mark {
