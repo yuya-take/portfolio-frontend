@@ -4,6 +4,10 @@ export const GOOGLE_FORM_URL =
 export const profile = {
   name: "Yuya Takemasa",
   role: "Full Stack Developer",
+  /** トップの星で、出発地を呼ぶ符号 */
+  code: "YUY",
+  /** 入口に出す、経歴のひとこと（どこから → どこへ） */
+  route: ["ハードウェア", "ソフトウェア"],
   /** 見出しとして置くときの改行位置 */
   tagline: ["ソフトウェアとハードウェア、", "両方を経験してきました。"],
   lead: "いまは iOS アプリと Web を、画面からサーバーまで作っています。",
@@ -32,6 +36,8 @@ export type ProjectLink = { href: string; label: string };
 export type Project = {
   slug: ProjectSlug;
   name: string;
+  /** トップの星で、この案件の島を呼ぶ符号（空港コードのような英大文字 3 字） */
+  code: string;
   /** 何のアプリかを 1 行で */
   summary: string;
   /** 補足。2 文まで。続きはデモに任せる */
@@ -50,6 +56,7 @@ export const projects: Project[] = [
   {
     slug: "scorescreen",
     name: "ScoreScreen AI",
+    code: "SSA",
     summary: "野球のスコアブックをデジタルで記録し、AI が分析する iOS アプリ",
     detail: "チームと選手の管理、試合のスコア入力、試合後の分析レポートを 1 つにまとめています。",
     tech: ["iOS", "AI", "スポーツテック"],
@@ -59,6 +66,7 @@ export const projects: Project[] = [
   {
     slug: "latent",
     name: "Latent",
+    code: "LTN",
     summary: "アイデアが時間とともに「冷めていく」iOS メモアプリ",
     detail:
       "触れないメモはインクの色が薄れていき、冷めかけたものが 1 日 1 件だけホームに浮かびます。開くと色が戻ります。",
@@ -75,6 +83,7 @@ export const projects: Project[] = [
   {
     slug: "dew",
     name: "Dew",
+    code: "DEW",
     summary: "水やりの間隔を設定させず、記録から学習する iOS アプリ",
     detail: "水をあげたら 1 タップ。その記録から株ごとの間隔を学び、季節で補正します。記録は端末の中にだけ保存します。",
     tech: ["iOS", "React Native", "Expo", "TypeScript"],
@@ -90,6 +99,7 @@ export const projects: Project[] = [
   {
     slug: "insaporire",
     name: "Insaporire",
+    code: "INS",
     summary: "料理の試作をバージョンで重ね、違いと気づきを残す iOS アプリ",
     detail:
       "作り直すたびに新しいバージョンとして残し、2 つを並べて違いを見ます。基準の材料を決めると、比率と分量を自動で換算します。",
@@ -101,6 +111,7 @@ export const projects: Project[] = [
   {
     slug: "triply",
     name: "Triply",
+    code: "TRP",
     summary: "旅の日記と支出を、1 本のタイムラインに残す iOS アプリ",
     detail:
       "日記はメモと写真、支出は金額とカテゴリを入力するだけ。予算の残りがその場で分かり、行った場所は地図に残せます。",
@@ -112,6 +123,7 @@ export const projects: Project[] = [
   {
     slug: "yuya-claude-code",
     name: "yuya-claude-code",
+    code: "YCC",
     summary: "必要な pack だけをプロジェクトに入れる、Claude Code の設定集",
     detail:
       "skills・agents・rules・hooks を用途ごとの pack にまとめています。コマンド 1 つで .claude/ に展開され、手元で変えたファイルは上書きしません。",

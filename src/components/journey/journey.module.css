@@ -1,0 +1,1026 @@
+/*
+  トップページ。画面に固定した 1 枚の場面（星）の上に、文字を重ねる。
+  入口は中央揃え。上空では欄を左、星を右に置く。縦長の画面では星を上、欄を下。
+  状態は .journey の data-ui（gate / flight / orbit）と data-sky（昼のときだけ day）で切り替える。
+*/
+.journey {
+  --sky: #12110f;
+  --fg: #efebe2;
+  --sub: #a8a195;
+  --rule: #454037;
+  --solid: #efebe2;
+  --on-solid: #191714;
+  --display: var(--font-display), "Arial Narrow", "Helvetica Neue", sans-serif;
+  --text: "Helvetica Neue", Helvetica, Arial, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "BIZ UDPGothic", Meiryo,
+    sans-serif;
+  --mono: var(--font-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+  position: relative;
+  min-height: 100svh;
+  background: var(--sky);
+  color: var(--fg);
+  color-scheme: dark;
+  font-family: var(--text);
+  font-size: 16px;
+  line-height: 1.8;
+  overflow-x: clip;
+}
+/* 夜と昼は、ページの中のスイッチで切り替える（閲覧側のテーマには合わせない） */
+.journey[data-sky="day"] {
+  --sky: #efebe2;
+  --fg: #191714;
+  --sub: #625d55;
+  --rule: #cbc4b4;
+  --solid: #191714;
+  --on-solid: #efebe2;
+  color-scheme: light;
+}
+/* 画面の端を引っぱったときに見える地の色も、空の色に合わせる */
+:global(html):has(.journey) {
+  background: #12110f;
+  overscroll-behavior-y: none;
+  scroll-behavior: auto;
+}
+:global(html):has(.journey[data-sky="day"]) {
+  background: #efebe2;
+}
+:global(html):has(.sheet[open]) {
+  overflow: hidden;
+}
+
+.journey .scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.journey .gl {
+  z-index: 0;
+}
+.journey .ov {
+  z-index: 1;
+  pointer-events: none;
+}
+.journey .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- 上の帯 ---------- */
+.journey .bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 14px);
+  padding-bottom: 14px;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--sub);
+  pointer-events: none;
+}
+.journey .bar > * {
+  pointer-events: auto;
+}
+.journey .mark {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--fg);
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.journey[data-ui="orbit"] .mark {
+  opacity: 1;
+}
+.journey .barRight {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+}
+.journey .alt {
+  white-space: nowrap;
+  font-family: var(--text);
+}
+.journey .alt b {
+  display: inline-block;
+  min-width: 5ch;
+  text-align: right;
+  font-family: var(--mono);
+  font-weight: 500;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.journey .sky {
+  display: inline-flex;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--rule);
+}
+.journey .sky button {
+  all: unset;
+  cursor: pointer;
+  padding: 3px 10px;
+  font-family: var(--text);
+  font-size: 12px;
+  color: var(--sub);
+}
+.journey .sky button[aria-pressed="true"] {
+  background: var(--fg);
+  color: var(--sky);
+}
+.journey .back {
+  all: unset;
+  cursor: pointer;
+  display: none;
+  white-space: nowrap;
+  font-family: var(--text);
+  font-size: 12px;
+  color: var(--fg);
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 1px;
+}
+.journey[data-ui="orbit"] .back {
+  display: inline-block;
+}
+.journey .sky button:focus-visible,
+.journey .back:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+/* ---------- 入口 ---------- */
+.journey .gate {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-rows: 42% 1fr;
+  justify-items: center;
+  text-align: center;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+  transition: opacity 0.45s ease, visibility 0s linear 0s;
+}
+.journey .gateTop,
+.journey .gateBottom {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  transition: transform 0.9s cubic-bezier(0.3, 0, 0.2, 1);
+}
+.journey .gateTop {
+  align-self: end;
+  gap: clamp(10px, 1.8vh, 18px);
+  padding-bottom: clamp(22px, 5vh, 52px);
+}
+.journey .gateBottom {
+  align-self: start;
+  gap: 16px;
+  padding-top: clamp(56px, 15vh, 140px);
+}
+.journey[data-ui="flight"] .gate,
+.journey[data-ui="orbit"] .gate {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.45s ease, visibility 0s linear 0.45s;
+}
+.journey[data-ui="flight"] .gateTop,
+.journey[data-ui="orbit"] .gateTop {
+  transform: translateY(-30px);
+}
+.journey[data-ui="flight"] .gateBottom,
+.journey[data-ui="orbit"] .gateBottom {
+  transform: translateY(30px);
+}
+
+.journey .role {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--sub);
+  padding-left: 0.3em;
+}
+.journey .name {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(46px, min(13.5vw, 17vh), 152px);
+  line-height: 0.88;
+  letter-spacing: 0.012em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.journey .route {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--sub);
+}
+.journey .route i {
+  position: relative;
+  display: block;
+  width: clamp(52px, 11vw, 150px);
+  height: 1px;
+  background: var(--rule);
+}
+.journey .route i::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 26px;
+  height: 1px;
+  background: var(--fg);
+  animation: leg 2.8s cubic-bezier(0.5, 0, 0.2, 1) infinite;
+}
+.journey .route i::after {
+  content: "";
+  box-sizing: content-box;
+  position: absolute;
+  right: 0;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border-top: 1px solid var(--fg);
+  border-right: 1px solid var(--fg);
+  transform: rotate(45deg);
+}
+@keyframes leg {
+  0% {
+    left: 0;
+    opacity: 0;
+  }
+  15%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    left: calc(100% - 26px);
+    opacity: 0;
+  }
+}
+
+.journey .enter {
+  appearance: none;
+  cursor: pointer;
+  border-radius: 0;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  padding: 13px 20px 13px 36px;
+  border: 1px solid var(--solid);
+  background: var(--solid);
+  color: var(--on-solid);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 27px;
+  line-height: 1;
+  letter-spacing: 0.24em;
+  transition: background 0.25s ease, color 0.25s ease, transform 0.12s ease;
+}
+.journey .enter kbd {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1;
+  border: 1px solid currentColor;
+  padding: 4px 6px;
+}
+@media (hover: hover) {
+  .journey .enter:hover {
+    background: var(--sky);
+    color: var(--solid);
+  }
+}
+.journey .enter:active {
+  transform: translateY(2px);
+}
+.journey .enter:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 5px;
+}
+/* ENTER の枠が、細い線のまま外へ広がって消える */
+.journey .enter::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--solid);
+  pointer-events: none;
+  opacity: 0;
+  animation: ring 3.2s cubic-bezier(0.2, 0.6, 0.3, 1) 1.8s infinite;
+}
+@keyframes ring {
+  0% {
+    inset: -1px;
+    opacity: 0.7;
+  }
+  60%,
+  100% {
+    inset: -15px;
+    opacity: 0;
+  }
+}
+.journey .hint {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--fg);
+  opacity: 0.8;
+  text-shadow: 0 0 3px var(--sky), 0 0 8px var(--sky), 0 0 14px var(--sky);
+}
+.journey .hint .coarse {
+  display: none;
+}
+@media (hover: none), (pointer: coarse) {
+  .journey .hint .fine {
+    display: none;
+  }
+  .journey .hint .coarse {
+    display: inline;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.journey .gateTop > *,
+.journey .gateBottom > * {
+  animation: rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.journey .gateTop > :nth-child(2) {
+  animation-delay: 0.08s;
+}
+.journey .gateTop > :nth-child(3) {
+  animation-delay: 0.18s;
+}
+.journey .gateBottom > .enter {
+  animation-delay: 0.38s;
+}
+.journey .gateBottom > .hint {
+  animation-delay: 0.5s;
+}
+
+/* ---------- 上空：出発地、自己紹介、案件、スキル、お問い合わせ ---------- */
+.journey .stage {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.5s ease, visibility 0s linear 0.5s;
+}
+.journey[data-ui="orbit"] .stage {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.9s ease 0.1s, visibility 0s linear 0s;
+}
+/* 欄の透明度（--o）と上下のずれ（--dy）は、engine.ts がスクロール位置から決める */
+.journey .block {
+  position: absolute;
+  top: 50%;
+  left: max(clamp(20px, 6vw, 96px), env(safe-area-inset-left, 0px));
+  width: min(36vw, 31em);
+  min-width: 0;
+  opacity: var(--o, 0);
+  transform: translateY(calc(-50% + var(--dy, 0px)));
+  pointer-events: none;
+  outline: none;
+}
+.journey .block[data-on] {
+  pointer-events: auto;
+}
+.journey .eyebrow {
+  margin: 0 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: var(--sub);
+  white-space: nowrap;
+}
+.journey .eyebrow .jp {
+  font-family: var(--text);
+  letter-spacing: 0.1em;
+}
+.journey .eyebrow::after {
+  content: "";
+  flex: 1;
+  min-width: 24px;
+  height: 1px;
+  background: var(--c, var(--sub));
+  opacity: 0.85;
+}
+.journey .swatch {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  background: var(--c, var(--sub));
+}
+.journey .title {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(44px, 6.4vw, 92px);
+  line-height: 0.94;
+  letter-spacing: 0.005em;
+  overflow-wrap: anywhere;
+}
+.journey .leadTitle {
+  font-size: clamp(21px, 2.3vw, 33px);
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  text-wrap: balance;
+}
+.journey .sum {
+  margin: 18px 0 0;
+  max-width: 27em;
+  font-size: 16px;
+  line-height: 1.85;
+}
+.journey .detail {
+  margin: 8px 0 0;
+  max-width: 31em;
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--sub);
+}
+.journey .tech {
+  margin: 14px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--sub);
+}
+.journey .bio {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.95;
+}
+.journey .who {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.journey .avatar {
+  flex: none;
+  width: 68px;
+  height: 68px;
+  object-fit: cover;
+  background: var(--rule);
+}
+.journey .facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 22px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.journey .facts dt {
+  color: var(--sub);
+}
+.journey .skills {
+  display: grid;
+  gap: 12px;
+}
+.journey .skills > div {
+  display: grid;
+  grid-template-columns: 7.5em 1fr;
+  gap: 14px;
+  align-items: baseline;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.journey .skills > div:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.journey .skills dt {
+  font-size: 13px;
+  color: var(--sub);
+}
+.journey .skills dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  line-height: 1.9;
+}
+.journey .links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 24px;
+}
+.journey .lnk {
+  appearance: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--fg);
+  border-radius: 0;
+  padding: 9px 16px;
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  text-decoration: none;
+  transition: background 0.25s ease, color 0.25s ease;
+}
+@media (hover: hover) {
+  .journey .lnk:hover {
+    background: var(--fg);
+    color: var(--sky);
+  }
+  .journey .sublnk:hover {
+    color: var(--fg);
+  }
+}
+.journey .sublnk {
+  font-size: 13px;
+  color: var(--sub);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.journey .lnk:focus-visible,
+.journey .sublnk:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 3px;
+}
+
+.journey .copy {
+  margin-top: 28px;
+  font-size: 12px;
+  color: var(--sub);
+}
+
+/* ---------- 案件の欄はチケットの形。上の点線（切り取り線）が、そのまま島への引き出し線につながる ---------- */
+.journey .pass {
+  width: min(38vw, 34em);
+  padding: 0 22px 22px;
+  border: 1px solid var(--rule);
+  background: var(--sky);
+  background: color-mix(in srgb, var(--sky) 84%, transparent);
+}
+.journey .pass .eyebrow {
+  position: relative;
+  margin: 0 -22px 20px;
+  padding: 13px 22px;
+  border-bottom: 1px dashed var(--rule);
+}
+/* 切り取り線の両端の、半円の切り欠き */
+.journey .pass .eyebrow::before,
+.journey .pass .eyebrow::after {
+  content: "";
+  position: absolute;
+  bottom: -6.5px;
+  flex: none;
+  min-width: 0;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: var(--sky);
+  opacity: 1;
+}
+.journey .pass .eyebrow::before {
+  left: -7px;
+  clip-path: inset(0 0 0 50%);
+}
+.journey .pass .eyebrow::after {
+  right: -7px;
+  clip-path: inset(0 50% 0 0);
+}
+.journey .pass .title {
+  font-size: clamp(40px, 5vw, 72px);
+}
+/* 前の場所からこの島までの区間。スクロールに合わせて飛行機が進む（--p は engine.ts が渡す） */
+.journey .leg {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--sub);
+}
+.journey .leg b {
+  font-weight: 500;
+}
+.journey .leg b:last-child {
+  color: var(--fg);
+}
+.journey .leg i {
+  position: relative;
+  display: block;
+  width: clamp(34px, 6vw, 84px);
+  height: 1px;
+  background: linear-gradient(to right, var(--c, var(--fg)) calc(var(--p, 1) * 100%), var(--rule) 0);
+}
+.journey .leg u {
+  position: absolute;
+  left: calc(var(--p, 1) * 100%);
+  top: 50%;
+  width: 13px;
+  height: 11px;
+  transform: translate(-50%, -50%);
+  background: var(--fg);
+  clip-path: polygon(
+    100% 50%,
+    62% 40%,
+    38% 0,
+    26% 0,
+    40% 40%,
+    14% 43%,
+    6% 20%,
+    0 20%,
+    5% 50%,
+    0 80%,
+    6% 80%,
+    14% 57%,
+    40% 60%,
+    26% 100%,
+    38% 100%,
+    62% 60%
+  );
+}
+
+/* ---------- 出発地に並べる、行き先のチケット ---------- */
+.journey .board {
+  margin-top: 24px;
+}
+.journey .boardHead {
+  margin: 0 0 9px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 14px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--sub);
+}
+.journey .boardHead button {
+  all: unset;
+  cursor: pointer;
+  margin-left: 10px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.journey .boardHead button[hidden] {
+  display: none;
+}
+.journey .boardHead button:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+.journey .boardGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.journey .tk {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 11px;
+  border: 1px solid var(--rule);
+  font-size: 13px;
+  line-height: 1.5;
+  transition: border-color 0.2s ease;
+}
+@media (hover: hover) {
+  .journey .tk:hover {
+    border-color: var(--fg);
+  }
+  .journey .boardHead button:hover {
+    color: var(--fg);
+  }
+}
+.journey .tk:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+/* 訪れた島は、四角の中が塗られる */
+.journey .tk i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--c, var(--sub));
+}
+.journey .tk.seen i {
+  background: var(--c, var(--sub));
+}
+.journey .tk b {
+  flex: none;
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--sub);
+}
+.journey .tk span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 右端の目盛り ---------- */
+.journey .rail {
+  position: fixed;
+  z-index: 4;
+  top: 50%;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  transform: translateY(-50%);
+  display: grid;
+  justify-items: end;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.5s ease, visibility 0s linear 0.5s;
+}
+.journey[data-ui="orbit"] .rail {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.9s ease 0.3s, visibility 0s linear 0s;
+}
+.journey .rail button {
+  all: unset;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  height: 24px;
+  padding-left: 14px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--sub);
+  white-space: nowrap;
+}
+.journey .rail button::after {
+  content: "";
+  width: 12px;
+  height: 1px;
+  background: currentColor;
+  transition: width 0.3s ease;
+}
+.journey .rail button span {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.journey .rail button:hover span,
+.journey .rail button:focus-visible span {
+  opacity: 1;
+}
+.journey .rail button[aria-current="true"] {
+  color: var(--fg);
+}
+.journey .rail button[aria-current="true"]::after {
+  width: 30px;
+}
+.journey .rail button:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+/* スクロールの長さ。上空に着いてから伸ばす（止まる場所 1 つぶんが、およそ画面 1 枚） */
+.journey .track {
+  height: 0;
+}
+.journey[data-track="on"] .track {
+  height: calc(var(--stops, 9) * 100vh - 5vh);
+}
+
+/* ---------- 重ねて開く紙：案件のデモと、お問い合わせフォーム ---------- */
+.journey .sheet {
+  width: min(100vw - 24px, 860px);
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #efebe2;
+  color: #191714;
+  color-scheme: light;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.journey .sheet::backdrop {
+  background: rgb(10 9 8 / 0.64);
+}
+.journey .sheetHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 14px 20px;
+  border-bottom: 1px solid #d8d2c5;
+  background: #efebe2;
+}
+.journey .sheetHead h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.journey .sheetHead button {
+  font-size: 13px;
+  color: #625d55;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.journey .sheetBody {
+  padding: 20px;
+}
+.journey .sheetNote {
+  margin-top: 14px;
+  font-size: 13px;
+  color: #625d55;
+}
+.journey .sheetFrame {
+  display: block;
+  width: 100%;
+  height: min(720px, calc(100dvh - 130px));
+  background: #fff;
+}
+
+/* ---------- 縦長の画面：星を上、欄を下 ---------- */
+@media (max-aspect-ratio: 115 / 100) {
+  .journey .block {
+    top: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 40px);
+    left: max(20px, env(safe-area-inset-left, 0px));
+    right: max(20px, env(safe-area-inset-right, 0px));
+    width: auto;
+    transform: translateY(var(--dy, 0px));
+  }
+  .journey .title {
+    font-size: clamp(38px, 11.5vw, 64px);
+  }
+  .journey .pass {
+    width: auto;
+    padding: 0 16px 16px;
+  }
+  .journey .pass .eyebrow {
+    margin: 0 -16px 14px;
+    padding: 11px 16px;
+  }
+  .journey .pass .title {
+    font-size: clamp(34px, 10vw, 56px);
+  }
+  .journey .board {
+    margin-top: 14px;
+  }
+  .journey .tk {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  .journey .leadTitle {
+    font-size: clamp(20px, 5.6vw, 28px);
+  }
+  .journey .sum {
+    font-size: 15px;
+    margin-top: 12px;
+  }
+  .journey .detail {
+    font-size: 13px;
+    line-height: 1.8;
+    margin-top: 6px;
+  }
+  .journey .bio {
+    font-size: 14px;
+    line-height: 1.85;
+    margin-bottom: 8px;
+  }
+  .journey .who {
+    margin-top: 12px;
+    padding-top: 12px;
+    gap: 16px;
+  }
+  .journey .avatar {
+    width: 56px;
+    height: 56px;
+  }
+  .journey .skills {
+    gap: 8px;
+  }
+  .journey .skills > div {
+    grid-template-columns: 6.5em 1fr;
+    gap: 10px;
+    padding-top: 8px;
+  }
+  .journey .skills dd {
+    font-size: 11px;
+    gap: 0 11px;
+  }
+  .journey .links {
+    margin-top: 16px;
+    gap: 8px 14px;
+  }
+  .journey .lnk {
+    padding: 8px 13px;
+  }
+  .journey .rail {
+    right: max(6px, env(safe-area-inset-right, 0px));
+    top: 30%;
+  }
+  .journey .rail button span {
+    display: none;
+  }
+  .journey .rail button {
+    height: 18px;
+  }
+  .journey .sheetBody {
+    padding: 12px;
+  }
+}
+/* 背の低い縦長の画面では、補足の文を省いて星と重ならないようにする */
+@media (max-aspect-ratio: 115 / 100) and (max-height: 740px) {
+  .journey .detail {
+    display: none;
+  }
+  .journey .bio {
+    font-size: 13px;
+    line-height: 1.75;
+  }
+  .journey .block:first-child .sum {
+    display: none;
+  }
+  .journey .pass .title {
+    font-size: 30px;
+  }
+  .journey .sum {
+    margin-top: 8px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 560px) {
+  .journey .mark {
+    display: none;
+  }
+  .journey .barRight {
+    gap: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .journey *,
+  .journey *::before,
+  .journey *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+}
