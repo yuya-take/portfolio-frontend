@@ -16,7 +16,7 @@ export default {
         accent: "rgb(var(--accent) / <alpha-value>)",
       },
       fontFamily: {
-        // Web フォントは読み込まず、端末に入っている書体で組む
+        // 端末に入っている書体で組む（トップページの欧文だけは components/journey/fonts の Web フォントを読み込む）
         sans: [
           '"Helvetica Neue"',
           "Helvetica",
