@@ -190,13 +190,11 @@ export function createJourney(root: HTMLElement, stops: Stop[], onSeen: (codes: 
   const found = {
     gl: root.querySelector<HTMLCanvasElement>("canvas[data-gl]"),
     overlay: root.querySelector<HTMLCanvasElement>("canvas[data-overlay]"),
-    altitude: root.querySelector<HTMLElement>("[data-altitude]"),
   };
   const found2d = found.overlay?.getContext("2d");
-  if (!found.gl || !found.overlay || !found.altitude || !found2d || stops.length < 2) return IDLE;
+  if (!found.gl || !found.overlay || !found2d || stops.length < 2) return IDLE;
   const glc: HTMLCanvasElement = found.gl;
   const ovc: HTMLCanvasElement = found.overlay;
-  const altEl: HTMLElement = found.altitude;
   const ctx: CanvasRenderingContext2D = found2d;
   const enterEl = root.querySelector<HTMLElement>("[data-enter]");
 
@@ -562,7 +560,6 @@ export function createJourney(root: HTMLElement, stops: Stop[], onSeen: (codes: 
   }
 
   /* ---------- 上空の欄と右端の目盛りを、スクロール位置に合わせる ---------- */
-  let altShown = -1;
   let railAt = -1;
   function updateBlocks(s: number) {
     blocks.forEach((b, i) => {
@@ -773,12 +770,6 @@ export function createJourney(root: HTMLElement, stops: Stop[], onSeen: (codes: 
     if (state.mode !== "down") updateBlocks(state.sS);
     drawScene(k);
     drawOverlay(k);
-
-    const alt = Math.round(cam.h * 1000);
-    if (alt !== altShown) {
-      altShown = alt;
-      altEl.textContent = alt.toLocaleString("ja-JP");
-    }
   }
   const play = () => {
     if (raf) return;
