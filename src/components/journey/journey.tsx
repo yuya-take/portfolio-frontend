@@ -200,13 +200,6 @@ export function Journey() {
             <h1 className={s.name} id="journey-name">
               {profile.name}
             </h1>
-            <p className={s.route}>
-              <span>{profile.route[0]}</span>
-              <span className={s.sr}>から</span>
-              <i aria-hidden />
-              <span>{profile.route[1]}</span>
-              <span className={s.sr}>へ</span>
-            </p>
           </div>
           <div className={s.gateBottom}>
             <button type="button" className={s.enter} data-enter onClick={() => engine.current?.enter()}>
@@ -214,7 +207,7 @@ export function Journey() {
               <kbd aria-hidden>↵</kbd>
             </button>
             <p className={s.hint}>
-              <span className={s.fine}>Enter キーでも、スクロールでも入れます</span>
+              <span className={s.fine}>Enter キーかスクロールでも入れます</span>
               <span className={s.coarse}>タップするか、上にスワイプ</span>
             </p>
           </div>
@@ -233,11 +226,11 @@ export function Journey() {
                 </span>
               ))}
             </h2>
-            <p className={s.sum}>{profile.lead}</p>
+            <p className={s.sum}>作ったものを {projects.length} 件載せています。</p>
             {/* 行き先のチケット。選ぶと、その島まで飛ぶ */}
             <div className={s.board}>
               <p className={s.boardHead}>
-                <span>行き先を選ぶか、スクロールで順に巡ります</span>
+                <span>行き先を選ぶか、そのままスクロール</span>
                 <span>
                   訪問 {seen.length} / {ISLE_COUNT}
                   <button type="button" hidden={seen.length === 0} onClick={() => engine.current?.resetSeen()}>
