@@ -175,9 +175,6 @@ export function Journey() {
       <header className={s.bar}>
         <span className={s.mark}>{profile.name}</span>
         <div className={s.barRight}>
-          <span className={s.alt}>
-            高度 <b data-altitude>45</b> m
-          </span>
           <fieldset className={s.sky}>
             <legend className={s.sr}>空の色</legend>
             <button type="button" aria-pressed={sky === "night"} onClick={() => chooseSky("night")}>

@@ -111,19 +111,6 @@
   gap: 16px;
   margin-left: auto;
 }
-.journey .alt {
-  white-space: nowrap;
-  font-family: var(--text);
-}
-.journey .alt b {
-  display: inline-block;
-  min-width: 5ch;
-  text-align: right;
-  font-family: var(--mono);
-  font-weight: 500;
-  color: var(--fg);
-  font-variant-numeric: tabular-nums;
-}
 .journey .sky {
   display: inline-flex;
   min-width: 0;
