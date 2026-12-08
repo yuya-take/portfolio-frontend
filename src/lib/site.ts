@@ -6,11 +6,8 @@ export const profile = {
   role: "Full Stack Developer",
   /** トップの星で、出発地を呼ぶ符号 */
   code: "YUY",
-  /** 入口に出す、経歴のひとこと（どこから → どこへ） */
-  route: ["ハードウェア", "ソフトウェア"],
   /** 見出しとして置くときの改行位置 */
-  tagline: ["ソフトウェアとハードウェア、", "両方を経験してきました。"],
-  lead: "いまは iOS アプリと Web を、画面からサーバーまで作っています。",
+  tagline: ["iOS アプリと Web を", "作っています。"],
   avatar: "https://github.com/yuya-take.png?size=320",
   links: [
     { label: "GitHub", href: "https://github.com/yuya-take" },
@@ -26,7 +23,7 @@ export const facts = [
 
 export const about = [
   "大学では、実験装置を制御する Python のプログラムを書いていました。必要なときは回路も設計し、C++ のシミュレーションで実験結果と理想値の差を確かめて、装置を校正しました。",
-  "いまはエンジニアとして、React / Next.js のフロントエンド、Rust / Python のバックエンド、Docker と CI/CD まわりのインフラまで担当しています。",
+  "仕事では React / Next.js のフロントエンド、Rust / Python のバックエンド、AWS のインフラを担当しています。",
 ];
 
 export type ProjectSlug = "scorescreen" | "latent" | "dew" | "insaporire" | "triply" | "yuya-claude-code";
@@ -58,7 +55,7 @@ export const projects: Project[] = [
     name: "ScoreScreen AI",
     code: "SSA",
     summary: "野球のスコアブックをデジタルで記録し、AI が分析する iOS アプリ",
-    detail: "チームと選手の管理、試合のスコア入力、試合後の分析レポートを 1 つにまとめています。",
+    detail: "チームと選手を登録し、試合のスコアを入力すると、試合後に分析レポートを読めます。",
     tech: ["iOS", "AI", "スポーツテック"],
     link: { href: "https://scorescreen-ai-lp.vercel.app/", label: "ランディングページを見る" },
     accent: "140 84 0",
@@ -67,7 +64,7 @@ export const projects: Project[] = [
     slug: "latent",
     name: "Latent",
     code: "LTN",
-    summary: "アイデアが時間とともに「冷めていく」iOS メモアプリ",
+    summary: "アイデアが時間とともに冷めていく iOS メモアプリ",
     detail:
       "触れないメモはインクの色が薄れていき、冷めかけたものが 1 日 1 件だけホームに浮かびます。開くと色が戻ります。",
     tech: ["iOS", "React Native", "Expo", "SQLite"],
@@ -85,7 +82,8 @@ export const projects: Project[] = [
     name: "Dew",
     code: "DEW",
     summary: "水やりの間隔を設定させず、記録から学習する iOS アプリ",
-    detail: "水をあげたら 1 タップ。その記録から株ごとの間隔を学び、季節で補正します。記録は端末の中にだけ保存します。",
+    detail:
+      "水をあげたら 1 タップで記録し、そこから株ごとの間隔を学んで季節で補正します。記録は端末の中にだけ保存します。",
     tech: ["iOS", "React Native", "Expo", "TypeScript"],
     status: "App Store",
     // 日本のストアの URL。Latent と同じく、名前の部分は省かない
@@ -112,9 +110,9 @@ export const projects: Project[] = [
     slug: "triply",
     name: "Triply",
     code: "TRP",
-    summary: "旅の日記と支出を、1 本のタイムラインに残す iOS アプリ",
+    summary: "旅の日記と支出を 1 本のタイムラインに残す iOS アプリ",
     detail:
-      "日記はメモと写真、支出は金額とカテゴリを入力するだけ。予算の残りがその場で分かり、行った場所は地図に残せます。",
+      "日記はメモと写真、支出は金額とカテゴリを入力します。予算の残りがその場で分かり、行った場所は地図に残せます。",
     tech: ["iOS", "React Native", "Expo", "FastAPI", "Supabase", "AWS Lambda"],
     status: "TestFlight",
     link: { href: "/triply", label: "サポートページを見る" },
