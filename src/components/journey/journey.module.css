@@ -389,7 +389,7 @@
   overflow-wrap: anywhere;
 }
 .journey .leadTitle {
-  font-size: clamp(21px, 2.3vw, 33px);
+  font-size: clamp(21px, 2.3vw, 32px);
   font-weight: 700;
   line-height: 1.5;
   letter-spacing: 0.02em;
@@ -879,7 +879,7 @@
     font-size: 12px;
   }
   .journey .leadTitle {
-    font-size: clamp(20px, 5.6vw, 28px);
+    font-size: clamp(17px, 5.6vw, 28px);
   }
   .journey .sum {
     font-size: 15px;
@@ -949,9 +949,6 @@
   .journey .bio {
     font-size: 13px;
     line-height: 1.75;
-  }
-  .journey .block:first-child .sum {
-    display: none;
   }
   .journey .pass .title {
     font-size: 30px;

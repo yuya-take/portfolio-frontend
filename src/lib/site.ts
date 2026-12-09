@@ -6,8 +6,8 @@ export const profile = {
   role: "Full Stack Developer",
   /** トップの星で、出発地を呼ぶ符号 */
   code: "YUY",
-  /** 見出しとして置くときの改行位置 */
-  tagline: ["iOS アプリと Web を", "作っています。"],
+  /** 出発地の見出し。iOS アプリの題材を、下の projects の並び順に挙げる（案件を足したらここも直す）。配列は改行位置 */
+  tagline: ["野球、メモ、水やり、料理、旅の", "iOS アプリを作っています。"],
   avatar: "https://github.com/yuya-take.png?size=320",
   links: [
     { label: "GitHub", href: "https://github.com/yuya-take" },

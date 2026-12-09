@@ -10,7 +10,7 @@ const siteUrl =
     : "http://localhost:3000");
 
 const title = "Yuya Takemasa | Full Stack Developer";
-const description = "Yuya Takemasa のポートフォリオ。iOS アプリと Web を作っています。";
+const description = "Yuya Takemasa のポートフォリオ。野球、メモ、水やり、料理、旅の iOS アプリを作っています。";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

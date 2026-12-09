@@ -69,6 +69,19 @@ function SiteLink({ href, className, children }: { href: string; className: stri
   );
 }
 
+/** 見出しを、決めた位置で改行する。幅が足りないときは読点の後ろでだけ折り返し、語の途中では切らない */
+function Lines({ lines }: { lines: string[] }) {
+  return lines.map((line) => (
+    <span key={line} className="block">
+      {(line.match(/[^、]+、?/g) ?? [line]).map((part) => (
+        <span key={part} className="inline-block">
+          {part}
+        </span>
+      ))}
+    </span>
+  ));
+}
+
 /** 星の上に重ねて開く紙。案件のデモと、お問い合わせフォームを載せる */
 function Sheet({
   title,
@@ -217,13 +230,8 @@ export function Journey() {
               <span className={s.jp}>出発地</span>
             </p>
             <h2 className={s.leadTitle}>
-              {profile.tagline.map((line) => (
-                <span key={line} className="block">
-                  {line}
-                </span>
-              ))}
+              <Lines lines={profile.tagline} />
             </h2>
-            <p className={s.sum}>作ったものを {projects.length} 件載せています。</p>
             {/* 行き先のチケット。選ぶと、その島まで飛ぶ */}
             <div className={s.board}>
               <p className={s.boardHead}>
@@ -353,11 +361,7 @@ export function Journey() {
               <span className={s.jp}>お問い合わせ</span>
             </p>
             <h2 className={s.leadTitle}>
-              {contact.lead.map((line) => (
-                <span key={line} className="block">
-                  {line}
-                </span>
-              ))}
+              <Lines lines={contact.lead} />
             </h2>
             <div className={s.links}>
               <button type="button" className={s.lnk} onClick={() => setSheet({ kind: "contact" })}>
