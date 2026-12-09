@@ -96,6 +96,8 @@ const GLIDE = 40; // 出発地に近づくほどゆっくりになる。その�
 const LIFT = 0.075; // 航路の弧が、星の表面からいちばん浮く高さ
 const SUN = norm([-0.35, 0.55, -0.75]);
 // 上から見た飛行機。機首が +x
+// スクロールをこれだけ戻したら、飛行機の向きを返す（止まる場所 1 つぶん = 1）
+const TURN = 0.012;
 const PLANE_PATH =
   "M11.5 0 L3.5 -1.7 L-2 -9.5 L-4.8 -9.5 L-2.2 -1.6 L-7.6 -1.3 L-9.6 -4.2 L-11.4 -4.2 L-10.2 0 L-11.4 4.2 L-9.6 4.2 L-7.6 1.3 L-2.2 1.6 L-4.8 9.5 L-2 9.5 L3.5 1.7 Z";
 
@@ -258,6 +260,9 @@ export function createJourney(root: HTMLElement, stops: Stop[], onSeen: (codes: 
     rotTo: 0,
     s: 0, // スクロール位置（0〜LAST）
     sS: 0, // なめらかに追いかける値
+    dir: 1, // 飛行機が進んでいる向き（1 = 先へ、-1 = 戻る）
+    turnAt: 0, // いまの向きで、いちばん先まで進んだ位置
+    back: 0, // 機首の向き（0 = 先へ、1 = 戻る）。dir をなめらかに追いかける
     time: 3,
     reveal: reduced ? 1 : 0,
     ui: 0, // 上空の欄が出ている度合い（引き出し線をこれに合わせる）
@@ -522,9 +527,15 @@ export function createJourney(root: HTMLElement, stops: Stop[], onSeen: (codes: 
     const sp = placeAt(arcAt(leg, fr));
     if (sp) {
       const e = 0.015;
-      const pa = placeAt(arcAt(leg, Math.max(0, fr - e)));
-      const pb = placeAt(arcAt(leg, Math.min(1, fr + e)));
-      if (pa && pb && Math.hypot(pb.x - pa.x, pb.y - pa.y) > 0.3) heading = Math.atan2(pb.y - pa.y, pb.x - pa.x);
+      // 戻る向きで止まる場所の真上にいるときは、来た道（1 つ前の区間）に機首を合わせる
+      const onPrev = state.dir < 0 && fr < 1e-4 && leg > 0;
+      const hl = onPrev ? leg - 1 : leg;
+      const hf = onPrev ? 1 : fr;
+      const pa = placeAt(arcAt(hl, Math.max(0, hf - e)));
+      const pb = placeAt(arcAt(hl, Math.min(1, hf + e)));
+      if (pa && pb && Math.hypot(pb.x - pa.x, pb.y - pa.y) > 0.3) {
+        heading = Math.atan2(pb.y - pa.y, pb.x - pa.x) + Math.PI * state.back;
+      }
       const lift = Math.sin(Math.PI * fr);
       const d = cam.pos[1];
       const radius = H / 2 / (cam.tan * Math.sqrt(d * d - 1)); // 星の見かけの半径（px）
@@ -654,9 +665,16 @@ export function createJourney(root: HTMLElement, stops: Stop[], onSeen: (codes: 
     state.s = 0;
     dirty = true;
   }
+  /** 飛行機を、先へ進む向きに戻す */
+  function faceForward() {
+    state.dir = 1;
+    state.back = 0;
+    state.turnAt = state.sS;
+  }
   function landed() {
     state.psi = reduced ? -0.25 : -PSI0;
     state.sS = 0;
+    faceForward();
     updateBlocks(0);
     enterEl?.focus({ preventScroll: true });
   }
@@ -671,6 +689,7 @@ export function createJourney(root: HTMLElement, stops: Stop[], onSeen: (codes: 
     scrollToStop(index, "instant");
     readScroll();
     state.sS = state.s;
+    faceForward();
     dirty = true;
   }
 
@@ -739,6 +758,21 @@ export function createJourney(root: HTMLElement, stops: Stop[], onSeen: (codes: 
     if (state.mode === "orbit") state.rot = phiOf(state.sS);
     else if (state.mode !== "down") state.rot = state.psi + phiOf(state.sS);
 
+    // スクロールを戻したら、飛行機は機首を返して来た道を戻る。小さな揺り戻しでは返さない
+    if (state.mode === "orbit") {
+      const ahead = (state.sS - state.turnAt) * state.dir;
+      if (ahead > 0) state.turnAt = state.sS;
+      else if (ahead < -TURN) {
+        state.dir = -state.dir;
+        state.turnAt = state.sS;
+      }
+    }
+    const backTo = state.dir < 0 ? 1 : 0;
+    if (state.back !== backTo) {
+      state.back = reduced ? backTo : state.back + (backTo - state.back) * (1 - Math.exp(-dt * 7));
+      if (Math.abs(backTo - state.back) < 0.004) state.back = backTo;
+    }
+
     // 案件の島の真上で止まったら、その島を「訪れた」ことにして灯りをともす
     if (state.mode === "orbit") {
       const stop = Math.round(state.sS);
@@ -757,7 +791,18 @@ export function createJourney(root: HTMLElement, stops: Stop[], onSeen: (codes: 
     // 前のフレームから何も変わっていなければ、描き直さない
     const wet = drops.some((drop) => drop.t >= 0 && state.time - drop.t < 16);
     const lit = seenK.reduce((sum, v) => sum + v, 0);
-    const sig = [state.rot, state.u, ptr.x, ptr.y, state.sS, state.reveal, state.ui, wet ? state.time : 0, lit];
+    const sig = [
+      state.rot,
+      state.u,
+      ptr.x,
+      ptr.y,
+      state.sS,
+      state.reveal,
+      state.ui,
+      wet ? state.time : 0,
+      lit,
+      state.back,
+    ];
     if (!dirty && sig.every((v, i) => Math.abs(v - drawn[i]) < 1e-6)) return;
     drawn = sig;
     dirty = false;
