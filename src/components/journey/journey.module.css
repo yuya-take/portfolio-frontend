@@ -738,17 +738,29 @@
   color: var(--sub);
   white-space: nowrap;
 }
+/* 目盛り：これから行く場所は薄く、通った場所は濃く、いまいる場所は長く太く */
 .journey .rail button::after {
   content: "";
+  flex: none;
   width: 12px;
   height: 1px;
-  background: currentColor;
-  transition: width 0.3s ease;
+  background: var(--rule);
+  transition: width 0.3s ease, background-color 0.3s ease;
+}
+.journey .rail button:has(~ button[aria-current="true"])::after {
+  background: var(--sub);
 }
 .journey .rail button span {
+  padding: 2px 7px;
+  background: color-mix(in srgb, var(--sky) 84%, transparent);
   opacity: 0;
   transition: opacity 0.2s ease;
 }
+.journey .rail .railShort {
+  display: none;
+}
+/* いまいる場所の名前は、いつも出しておく */
+.journey .rail button[aria-current="true"] span,
 .journey .rail button:hover span,
 .journey .rail button:focus-visible span {
   opacity: 1;
@@ -758,6 +770,14 @@
 }
 .journey .rail button[aria-current="true"]::after {
   width: 30px;
+  height: 2px;
+  background: var(--fg);
+}
+/* マウスを目盛りに乗せたら、全部の名前を出す */
+@media (hover: hover) {
+  .journey .rail:hover button span {
+    opacity: 1;
+  }
 }
 .journey .rail button:focus-visible {
   outline: 2px solid var(--fg);
@@ -907,11 +927,15 @@
     right: max(6px, env(safe-area-inset-right, 0px));
     top: 30%;
   }
-  .journey .rail button span {
+  .journey .rail .railFull {
     display: none;
+  }
+  .journey .rail .railShort {
+    display: block;
   }
   .journey .rail button {
     height: 18px;
+    gap: 6px;
   }
   .journey .sheetBody {
     padding: 12px;

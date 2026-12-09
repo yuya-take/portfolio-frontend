@@ -382,7 +382,11 @@ export function Journey() {
               aria-label={`${stop.label} へ移動`}
               onClick={() => engine.current?.goTo(i)}
             >
-              <span>{stop.isle ? `${two(i - FIRST_PROJECT + 1)} ${stop.label}` : stop.label}</span>
+              <span className={s.railFull}>
+                {stop.isle ? `${two(i - FIRST_PROJECT + 1)} ${stop.label}` : stop.label}
+              </span>
+              {/* 幅の狭い画面では、星に重ならないよう短い呼び名にする */}
+              <span className={s.railShort}>{stop.isle ? stop.isle.code : stop.label}</span>
             </button>
           ))}
         </nav>
