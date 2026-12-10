@@ -13,9 +13,12 @@
 # testing
 /coverage
 
-# next.js
+# astro
+/dist/
+/.astro/
+
+# 以前の Next.js の出力（手元に残っている場合）
 /.next/
-/out/
 
 # production
 /build
@@ -37,4 +40,3 @@ yarn-error.log*
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts

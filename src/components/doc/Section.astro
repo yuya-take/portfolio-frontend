@@ -1,0 +1,14 @@
+---
+interface Props {
+  title: string;
+  /** 段落や箇条書きを複数置くときに、間をあける */
+  spaced?: boolean;
+}
+
+const { title, spaced = false } = Astro.props;
+---
+
+<section class="mt-10">
+  <h2 class="text-base font-semibold tracking-wide">{title}</h2>
+  <div class:list={["mt-2", spaced && "space-y-3", "text-[14.5px]"]}><slot /></div>
+</section>
