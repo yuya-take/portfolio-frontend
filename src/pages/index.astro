@@ -1,0 +1,25 @@
+---
+import Journey from "@/components/journey/Journey.svelte";
+import barlow500 from "@/components/journey/fonts/barlow-condensed-latin-500-normal.woff2?url";
+import barlow600 from "@/components/journey/fonts/barlow-condensed-latin-600-normal.woff2?url";
+import mono400 from "@/components/journey/fonts/jetbrains-mono-latin-400-normal.woff2?url";
+import mono500 from "@/components/journey/fonts/jetbrains-mono-latin-500-normal.woff2?url";
+import s from "@/components/journey/journey.module.css";
+import Base from "@/layouts/Base.astro";
+
+// 入口の名前と符号に使う欧文の Web フォントは、先に読み込み始める
+const fonts = [barlow500, barlow600, mono400, mono500];
+
+// JS が無効でも、文章は上から順に読めるようにする
+const noscript = `<noscript><style>.${s.scene},.${s.gate},.${s.rail},.${s.barRight}{display:none!important}.${s.stage}{position:static!important;opacity:1!important;visibility:visible!important;display:grid;gap:72px;padding:96px 20px;pointer-events:auto!important}.${s.block}{position:static!important;opacity:1!important;transform:none!important;width:auto!important;max-width:40em;pointer-events:auto!important}.${s.mark}{opacity:1!important}</style></noscript>`;
+
+// ブラウザの枠の色は、夜の空に合わせる（昼に切り替えたときは Journey.svelte が書き換える）
+---
+
+<Base themeColor="#12110f">
+  <Fragment slot="head">
+    {fonts.map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin="" />)}
+    <Fragment set:html={noscript} />
+  </Fragment>
+  <Journey client:load />
+</Base>

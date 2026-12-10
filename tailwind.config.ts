@@ -1,7 +1,7 @@
 import type { Config } from "tailwindcss";
 
 export default {
-  content: ["./src/components/**/*.{ts,tsx}", "./src/app/**/*.{ts,tsx}"],
+  content: ["./src/**/*.{astro,svelte,ts}"],
   // タッチ端末でホバーの見た目が貼り付かないようにする
   future: { hoverOnlyWhenSupported: true },
   theme: {

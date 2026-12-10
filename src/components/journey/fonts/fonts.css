@@ -1,0 +1,57 @@
+/*
+ * トップページの欧文だけ Web フォントを読み込む（名前や案件名の大きな見出しと、符号・数字）。
+ * 和文は、ほかのページと同じく端末に入っている書体で表示する。
+ * ファイルは @fontsource の Latin サブセット（どちらも SIL Open Font License。同じフォルダの OFL-*.txt）。
+ *
+ * 「… Fallback」は、Web フォントが届くまでの代わりの書体。Arial の大きさと行の高さを Web フォントに合わせて、
+ * 届いたときに文字の位置がずれないようにする（値は Next.js の next/font が出していたものと同じ）。
+ */
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("./barlow-condensed-latin-500-normal.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 500;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("./barlow-condensed-latin-600-normal.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 600;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Barlow Condensed Fallback";
+  src: local("Arial");
+  ascent-override: 126.37%;
+  descent-override: 25.27%;
+  line-gap-override: 0%;
+  size-adjust: 79.13%;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./jetbrains-mono-latin-400-normal.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./jetbrains-mono-latin-500-normal.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 500;
+  font-style: normal;
+}
+@font-face {
+  font-family: "JetBrains Mono Fallback";
+  src: local("Arial");
+  ascent-override: 77.57%;
+  descent-override: 22.82%;
+  line-gap-override: 0%;
+  size-adjust: 131.49%;
+}
+
+:root {
+  --font-display: "Barlow Condensed", "Barlow Condensed Fallback", "Arial Narrow", "Helvetica Neue", sans-serif;
+  --font-mono: "JetBrains Mono", "JetBrains Mono Fallback", ui-monospace, Menlo, monospace;
+}
