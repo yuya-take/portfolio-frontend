@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@astrojs/sitemap": "^3.7.7",
     "@biomejs/biome": "1.9.4",
     "@fontsource/noto-sans": "^5.3.1",
     "@resvg/resvg-js": "^2.6.2",
