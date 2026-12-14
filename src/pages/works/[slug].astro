@@ -1,0 +1,110 @@
+---
+import { getCollection, render } from "astro:content";
+import ProjectVisual from "@/components/site/ProjectVisual.svelte";
+import Base from "@/layouts/Base.astro";
+import { projects } from "@/lib/site";
+import type { GetStaticPaths, InferGetStaticPropsType } from "astro";
+
+// 案件ごとの詳しいページ。本文は src/content/works/<slug>.md、名前・説明・リンクは site.ts から取る
+
+export const getStaticPaths = (async () => {
+  const entries = await getCollection("works");
+  return entries.map((entry) => {
+    const project = projects.find((p) => p.slug === entry.id);
+    if (!project) throw new Error(`src/content/works/${entry.id}.md に合う案件が site.ts にありません`);
+    return { params: { slug: project.slug }, props: { entry, project } };
+  });
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
+const { entry, project } = Astro.props;
+const { Content } = await render(entry);
+const links = [project.link, project.subLink].filter((link) => link !== undefined);
+---
+
+<Base project={project.slug} title={entry.data.title} description={entry.data.description}>
+  <div class="min-h-screen bg-paper text-ink" style={`--accent: ${project.accent}`}>
+    <main class="pb-16">
+      <div class="mx-auto max-w-2xl px-6 pt-16 leading-loose">
+        <p class="mb-10 text-xs tracking-[0.3em] text-sub">
+          <a class="hover:text-ink" href="/">Yuya Takemasa</a>
+        </p>
+        <h1 class="text-2xl font-semibold tracking-wide">{entry.data.title}</h1>
+        <p class="mt-6 text-[15px]">{project.name} は、{project.summary}です。{project.detail}</p>
+      </div>
+
+      <!-- トップのデモと同じ幅で置き、画面に入ってから読み込む -->
+      <div class="mx-auto mt-10 max-w-[868px] px-3 sm:px-6">
+        <ProjectVisual slug={project.slug} client:visible />
+      </div>
+
+      <div class="works mx-auto max-w-2xl px-6 leading-loose">
+        <Content />
+
+        <p class="mt-16 flex flex-wrap gap-x-6 gap-y-2 text-sm text-sub">
+          {
+            links.map((link) =>
+              link.href.startsWith("http") ? (
+                <a class="underline" href={link.href} target="_blank" rel="noopener noreferrer">
+                  {link.label} ↗
+                </a>
+              ) : (
+                <a class="underline" href={link.href}>
+                  {link.label}
+                </a>
+              ),
+            )
+          }
+          <a class="underline" href="/">トップへ</a>
+        </p>
+      </div>
+    </main>
+  </div>
+</Base>
+
+<style>
+  /* Markdown の本文。サポートページの見出しと段落に揃える */
+  .works :global(h2) {
+    margin-top: 3rem;
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+    letter-spacing: 0.025em;
+  }
+  .works :global(h2)::before {
+    content: "";
+    display: inline-block;
+    width: 0.5em;
+    height: 0.5em;
+    margin-right: 0.6em;
+    vertical-align: 0.1em;
+    background: rgb(var(--accent));
+  }
+  .works :global(p),
+  .works :global(ul),
+  .works :global(table) {
+    margin-top: 0.75rem;
+    font-size: 15px;
+  }
+  .works :global(ul) {
+    padding-left: 1.25rem;
+    list-style: disc;
+  }
+  .works :global(li + li) {
+    margin-top: 0.25rem;
+  }
+  .works :global(table) {
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  .works :global(th),
+  .works :global(td) {
+    padding: 0.2rem 2rem 0.2rem 0;
+    border-bottom: 1px solid #d8d2c5;
+    text-align: left;
+  }
+  .works :global(th) {
+    font-weight: 600;
+  }
+</style>

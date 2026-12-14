@@ -49,7 +49,7 @@
 </script>
 
 <script lang="ts">
-  import { GOOGLE_FORM_URL } from "@/lib/site";
+  import { GOOGLE_FORM_URL, type ProjectSlug } from "@/lib/site";
   import { onMount } from "svelte";
   import Sheet from "./Sheet.svelte";
   import { type Journey as Engine, createJourney } from "./engine";
@@ -61,6 +61,9 @@
    * トップページ。ENTER で入り、星をひと回りしながら自己紹介・案件・スキル・お問い合わせを読む。
    * 文章と並びはここで組み、星の描画と動きは engine.ts に任せる。
    */
+
+  /** 詳しいページ（/works/<slug>）がある案件。index.astro が src/content/works から渡す */
+  let { works = [] }: { works?: ProjectSlug[] } = $props();
 
   let root = $state<HTMLDivElement>();
   let engine: Engine | null = null;
@@ -196,7 +199,7 @@
                 project.subLink.href,
                 s.sublnk,
                 project.subLink.label,
-              )}{/if}</div
+              )}{/if}{#if works.includes(project.slug)}<a href="/works/{project.slug}" class={s.sublnk}>しくみ</a>{/if}</div
           >
         </article>
       {/each}
