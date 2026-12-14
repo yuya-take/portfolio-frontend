@@ -1,18 +1,8 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { LIGHT, MUTED, PAPER, PLANE, SKY, h, renderPng } from "@/lib/og";
 import { profile } from "@/lib/site";
-import { Resvg } from "@resvg/resvg-js";
 import type { APIRoute } from "astro";
-import satori from "satori";
 
-// 共有したときに出る画像（1200×630）。ビルドのときに 1 回だけ描いて、PNG として書き出す
-
-const WIDTH = 1200;
-const HEIGHT = 630;
-
-const SKY = "#12110f";
-const PAPER = "#efebe2";
-const LIGHT = "#ffd08a";
+// トップと、案件の画像を持たないページで共有したときに出る画像
 
 // トップの星に合わせた絵：陸と島、町の灯り、島から島へ飛ぶ航路
 const lamps = [
@@ -26,14 +16,6 @@ const lamps = [
   [346, 338],
   [112, 300],
 ];
-
-type Node = { type: string; props: Record<string, unknown> };
-
-/** satori に渡す要素を組む（React を使わずに、同じ形のオブジェクトを作る） */
-const h = (type: string, props: Record<string, unknown>, ...children: (Node | string)[]): Node => ({
-  type,
-  props: { ...props, children: children.length === 1 ? children[0] : children },
-});
 
 const outline = { fill: "#2c2923", stroke: PAPER, strokeOpacity: "0.8", strokeWidth: "1.5" };
 
@@ -54,7 +36,7 @@ const picture = h(
   h(
     "div",
     { style: { display: "flex", flexDirection: "column", justifyContent: "space-between", height: "100%" } },
-    h("div", { style: { display: "flex", fontSize: 30, color: "#a8a195" } }, profile.role),
+    h("div", { style: { display: "flex", fontSize: 30, color: MUTED } }, profile.role),
     h("div", { style: { display: "flex", fontSize: 76, letterSpacing: "-0.02em" } }, profile.name),
   ),
   h(
@@ -94,26 +76,9 @@ const picture = h(
     h(
       "g",
       { transform: "translate(296 226) rotate(58) scale(1.5)" },
-      h("path", {
-        d: "M11.5 0 L3.5 -1.7 L-2 -9.5 L-4.8 -9.5 L-2.2 -1.6 L-7.6 -1.3 L-9.6 -4.2 L-11.4 -4.2 L-10.2 0 L-11.4 4.2 L-9.6 4.2 L-7.6 1.3 L-2.2 1.6 L-4.8 9.5 L-2 9.5 L3.5 1.7 Z",
-        fill: PAPER,
-        stroke: SKY,
-        strokeWidth: "1.6",
-      }),
+      h("path", { d: PLANE, fill: PAPER, stroke: SKY, strokeWidth: "1.6" }),
     ),
   ),
 );
 
-export const GET: APIRoute = async () => {
-  // 文字は Noto Sans（@fontsource の Latin サブセット。SIL Open Font License）
-  const font = await readFile(
-    join(process.cwd(), "node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff"),
-  );
-  const svg = await satori(picture as Parameters<typeof satori>[0], {
-    width: WIDTH,
-    height: HEIGHT,
-    fonts: [{ name: "Noto Sans", data: font, weight: 400, style: "normal" }],
-  });
-  const png = new Resvg(svg, { fitTo: { mode: "width", value: WIDTH } }).render().asPng();
-  return new Response(new Uint8Array(png), { headers: { "Content-Type": "image/png" } });
-};
+export const GET: APIRoute = () => renderPng(picture);

@@ -1,4 +1,5 @@
 ---
+import { type ProjectSlug, projects } from "@/lib/site";
 import "@/styles/globals.css";
 
 interface Props {
@@ -9,14 +10,18 @@ interface Props {
   themeColor?: string;
   /** 検索結果に出さない（見つからないページ） */
   noindex?: boolean;
+  /** 案件のページなら、共有したときの画像をその案件のもの（/og/<slug>.png）にする */
+  project?: ProjectSlug;
 }
 
-// 共有したときに出る題と説明は、どのページでもサイト全体のものにする
+// 共有したときに出る題と説明は、どのページでもサイト全体のものにする（画像だけ案件ごとに替える）
 const SITE_TITLE = "Yuya Takemasa | Full Stack Developer";
 const SITE_DESCRIPTION = "Yuya Takemasa のポートフォリオ。野球、メモ、水やり、料理、旅の iOS アプリを作っています。";
 
-const { title = SITE_TITLE, description = SITE_DESCRIPTION, themeColor, noindex = false } = Astro.props;
-const ogImage = new URL("/opengraph-image.png", Astro.site).href;
+const { title = SITE_TITLE, description = SITE_DESCRIPTION, themeColor, noindex = false, project } = Astro.props;
+const ogImage = new URL(project ? `/og/${project}.png` : "/opengraph-image.png", Astro.site).href;
+const projectName = projects.find((p) => p.slug === project)?.name;
+const ogImageAlt = projectName ? `${projectName} | ${SITE_TITLE}` : SITE_TITLE;
 ---
 
 <!doctype html>
@@ -32,7 +37,7 @@ const ogImage = new URL("/opengraph-image.png", Astro.site).href;
     <meta property="og:title" content={SITE_TITLE} />
     <meta property="og:description" content={SITE_DESCRIPTION} />
     <meta property="og:locale" content="ja_JP" />
-    <meta property="og:image:alt" content={SITE_TITLE} />
+    <meta property="og:image:alt" content={ogImageAlt} />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
@@ -41,7 +46,7 @@ const ogImage = new URL("/opengraph-image.png", Astro.site).href;
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={SITE_TITLE} />
     <meta name="twitter:description" content={SITE_DESCRIPTION} />
-    <meta name="twitter:image:alt" content={SITE_TITLE} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
     <meta name="twitter:image:type" content="image/png" />
     <meta name="twitter:image" content={ogImage} />
     <meta name="twitter:image:width" content="1200" />
