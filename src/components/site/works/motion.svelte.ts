@@ -178,7 +178,8 @@ export class Spring {
   };
 
   stop() {
-    cancelAnimationFrame(this.#frame);
+    // サーバーで描くとき（/works のページ）も onDestroy から呼ばれる。動いていなければ何もしない
+    if (this.#frame) cancelAnimationFrame(this.#frame);
     this.#frame = 0;
   }
 }
