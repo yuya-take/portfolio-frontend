@@ -11,9 +11,8 @@ export const HEIGHT = 630;
 export const SKY = "#12110f";
 export const PAPER = "#efebe2";
 export const MUTED = "#a8a195";
-export const LIGHT = "#ffd08a";
 
-/** 飛行機（右向き。トップの星の上を飛ぶものと同じ形） */
+/** 飛行機（右向き。トップのチケットで区間の上を進むものと同じ形） */
 export const PLANE =
   "M11.5 0 L3.5 -1.7 L-2 -9.5 L-4.8 -9.5 L-2.2 -1.6 L-7.6 -1.3 L-9.6 -4.2 L-11.4 -4.2 L-10.2 0 L-11.4 4.2 L-9.6 4.2 L-7.6 1.3 L-2.2 1.6 L-4.8 9.5 L-2 9.5 L3.5 1.7 Z";
 

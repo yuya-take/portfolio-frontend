@@ -1,29 +1,60 @@
 ---
+import { getImage } from "astro:assets";
 import { getCollection } from "astro:content";
 import Journey from "@/components/journey/Journey.svelte";
-import barlow500 from "@/components/journey/fonts/barlow-condensed-latin-500-normal.woff2?url";
 import barlow600 from "@/components/journey/fonts/barlow-condensed-latin-600-normal.woff2?url";
 import mono400 from "@/components/journey/fonts/jetbrains-mono-latin-400-normal.woff2?url";
 import mono500 from "@/components/journey/fonts/jetbrains-mono-latin-500-normal.woff2?url";
 import s from "@/components/journey/journey.module.css";
 import Base from "@/layouts/Base.astro";
-import { projects } from "@/lib/site";
+import { profile, projects } from "@/lib/site";
 
 // 入口の名前と符号に使う欧文の Web フォントは、先に読み込み始める
-const fonts = [barlow500, barlow600, mono400, mono500];
+const fonts = [barlow600, mono400, mono500];
 
 // JS が無効でも、文章は上から順に読めるようにする
 const noscript = `<noscript><style>.${s.scene},.${s.gate},.${s.rail},.${s.barRight}{display:none!important}.${s.stage}{position:static!important;opacity:1!important;visibility:visible!important;display:grid;gap:72px;padding:96px 20px;pointer-events:auto!important}.${s.block}{position:static!important;opacity:1!important;transform:none!important;width:auto!important;max-width:40em;pointer-events:auto!important}.${s.mark}{opacity:1!important}</style></noscript>`;
 
-// 詳しいページがある案件には、案件の欄からリンクを張る
-const ids = new Set((await getCollection("works")).map((entry) => entry.id));
-const works = projects.map((project) => project.slug).filter((slug) => ids.has(slug));
+// 案件ごとの詳しいページ。チケットには、その最初の画面を小さく載せる
+const entries = await getCollection("works");
+const works = await Promise.all(
+  projects.flatMap((project) => {
+    const entry = entries.find((e) => e.id === project.slug);
+    if (!entry) return [];
+    const src = entry.data.screens[0]?.src;
+    const make = (width: number) => getImage({ src: src as ImageMetadata, width, format: "webp", quality: 80 });
+    return [
+      (async () => {
+        if (!src) return { slug: project.slug };
+        const [small, medium, large] = await Promise.all([make(170), make(300), make(450)]);
+        return {
+          slug: project.slug,
+          screen: { src: medium.src, srcset: `${small.src} 170w, ${medium.src} 300w, ${large.src} 450w` },
+        };
+      })(),
+    ];
+  }),
+);
+
+// /#dew のように場所を決めて来た人には、入口を一瞬でも見せない。画面を描く前に印を付け、Journey.svelte が外す
+const direct = `if (/^#(${["about", "projects", "skills", "contact", ...projects.map((p) => p.slug)].join("|")})$/.test(location.hash)) document.documentElement.dataset.direct = "";`;
+
+const home = new URL("/", Astro.site).href;
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  name: profile.name,
+  jobTitle: profile.role,
+  url: home,
+  sameAs: profile.links.map((link) => link.href),
+};
 
 // ブラウザの枠の色は、夜の空に合わせる（昼に切り替えたときは Journey.svelte が書き換える）
 ---
 
-<Base themeColor="#12110f">
+<Base themeColor="#12110f" jsonLd={jsonLd}>
   <Fragment slot="head">
+    <script is:inline set:html={direct} />
     {fonts.map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin="" />)}
     <Fragment set:html={noscript} />
   </Fragment>

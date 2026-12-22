@@ -1,43 +1,62 @@
 <script lang="ts" module>
-  import { type Project, about, contact, facts, profile, projects, skillGroups } from "@/lib/site";
-  import { MAX_ISLES, type Stop } from "./engine";
+  import { COOLING_DAYS, heatAfter } from "@/components/site/works/models/latent";
+  import { PACKS } from "@/components/site/works/models/packs";
+  import { type Project, type ProjectSlug, about, contact, facts, profile, projects, skillGroups } from "@/lib/site";
+  import type { Stop } from "./engine";
   import { parseRgb } from "./palette";
 
   const SKY_KEY = "journey-sky";
 
-  // 島を置く場所：進む向きの帯からの横ずれと、島の広がり。案件の並び順に割り当てる
-  const ISLES = [
-    { x: 0.2, width: 0.062 },
-    { x: -0.24, width: 0.052 },
-    { x: 0.16, width: 0.068 },
-    { x: -0.18, width: 0.055 },
-    { x: 0.24, width: 0.064 },
-    { x: -0.14, width: 0.05 },
-  ];
-  const HOME_X = 0.13;
+  // 案件ごとの島。place は島の形（world/places）、x は進む向きの帯からの横ずれ（次の島が、いまの島の山に隠れないように左右に振る）、data は島の中身を決める値
+  const ISLES: Record<ProjectSlug, Pick<Stop, "place" | "x" | "data" | "view">> = {
+    scorescreen: { place: "ballpark", x: -0.1 },
+    // 灯籠は 30 個。1 個ごとに 1.35 日ずつ前のメモとみなし、アプリと同じ式で冷ました温度を明るさにする
+    latent: {
+      place: "pond",
+      x: 0.17,
+      data: { values: Array.from({ length: 30 }, (_, i) => heatAfter(100, i * 1.35, COOLING_DAYS) / 100) },
+    },
+    dew: { place: "greenhouse", x: -0.1 },
+    insaporire: { place: "kitchen", x: 0.17 },
+    triply: { place: "airport", x: -0.1 },
+    // コンテナの数は pack の数
+    "yuya-claude-code": { place: "port", x: 0.17, data: { values: [PACKS.length] } },
+  };
+  const HOME: Pick<Stop, "place" | "x"> = { place: "home", x: -0.06 };
 
   // 止まる場所：出発地 → 自己紹介 → 案件 → スキル → お問い合わせ（出発地に戻る）。
   // 下の欄（data-block）と右端の目盛り（data-rail）は、この順に並べる
-  const stops: Stop[] = [
-    { label: "出発地", x: HOME_X },
-    { label: "自己紹介", x: 0.1 },
-    ...projects.map((project, i) => ({
+  const stops: (Stop & { hash?: string })[] = [
+    { label: "出発地", ...HOME, view: { far: 1.02, at: [0, 0.02, 0] } },
+    { label: "自己紹介", place: "golf", x: 0.2, hash: "#about" },
+    ...projects.map((project) => ({
       label: project.name,
-      x: ISLES[i % ISLES.length].x,
-      isle: i < MAX_ISLES ? { code: project.code, rgb: parseRgb(project.accent), width: ISLES[i].width } : undefined,
+      hash: `#${project.slug}`,
+      isle: { code: project.code, rgb: parseRgb(project.accent) },
+      ...ISLES[project.slug],
     })),
-    { label: "スキル", x: 0.2 },
-    { label: "お問い合わせ", x: HOME_X },
+    // ビルの階の数は、分野ごとのスキルの数
+    {
+      label: "スキル",
+      place: "tower",
+      x: -0.1,
+      hash: "#skills",
+      data: { values: skillGroups.map((group) => group.skills.length), labels: skillGroups.map((group) => group.name) },
+    },
+    // 同じ港町を、灯台の側から見る
+    { label: "お問い合わせ", ...HOME, view: { far: 0.68, at: [0.085, -0.06, 0.01], el: 24, az: 24 }, toBeacon: true },
   ];
   const FIRST_PROJECT = 2;
   const LAST = stops.length - 1;
-  const ISLE_COUNT = Math.min(projects.length, MAX_ISLES);
-  // 以前のページ内リンク（/#contact など）で来たときに、入口を飛ばして開く場所
+  /**
+   * /#dew のように来たときに、入口を飛ばして開く場所。止まった場所は URL に書いておくので、
+   * 別のページから戻ったときや再読み込みでも、同じ場所から続く。
+   * お問い合わせだけは書かない（/#contact は、フォームまで開くリンクとして使っているため）
+   */
   const ANCHORS: Record<string, number> = {
-    "#about": 1,
     "#projects": FIRST_PROJECT,
-    "#skills": LAST - 1,
     "#contact": LAST,
+    ...Object.fromEntries(stops.flatMap((stop, i) => (stop.hash ? [[stop.hash, i]] : []))),
   };
 
   const two = (n: number) => String(n).padStart(2, "0");
@@ -49,7 +68,8 @@
 </script>
 
 <script lang="ts">
-  import { GOOGLE_FORM_URL, type ProjectSlug } from "@/lib/site";
+  import { GOOGLE_FORM_URL } from "@/lib/site";
+  import { demos } from "@/components/site/works";
   import { onMount } from "svelte";
   import Sheet from "./Sheet.svelte";
   import { type Journey as Engine, createJourney } from "./engine";
@@ -62,8 +82,10 @@
    * 文章と並びはここで組み、星の描画と動きは engine.ts に任せる。
    */
 
-  /** 詳しいページ（/works/<slug>）がある案件。index.astro が src/content/works から渡す */
-  let { works = [] }: { works?: ProjectSlug[] } = $props();
+  /** 詳しいページ（/works/<slug>）がある案件と、チケットに載せる実物の画面。index.astro が src/content/works から渡す */
+  type Work = { slug: ProjectSlug; screen?: { src: string; srcset: string } };
+  let { works = [] }: { works?: Work[] } = $props();
+  const workOf = (slug: ProjectSlug) => works.find((work) => work.slug === slug);
 
   let root = $state<HTMLDivElement>();
   let engine: Engine | null = null;
@@ -73,18 +95,34 @@
 
   onMount(() => {
     if (!root) return;
-    const journey = createJourney(root, stops, (codes) => {
-      seen = codes;
-    });
+    const journey = createJourney(
+      root,
+      stops,
+      (codes) => {
+        seen = codes;
+      },
+      (index) => {
+        const hash = index === null ? "" : (stops[index].hash ?? "");
+        if (location.hash !== hash) history.replaceState(history.state, "", location.pathname + location.search + hash);
+      },
+    );
     engine = journey;
     try {
       if (localStorage.getItem(SKY_KEY) === "day") sky = "day";
     } catch {}
-    const anchor = ANCHORS[window.location.hash];
-    if (anchor !== undefined) journey.skipTo(anchor);
-    // サポートページの「お問い合わせフォーム」からは /#contact で来るので、フォームまで開く
-    if (window.location.hash === "#contact") sheet = { kind: "contact" };
+    const open = () => {
+      const { hash } = location;
+      const anchor = ANCHORS[hash];
+      if (anchor !== undefined) journey.skipTo(anchor);
+      // サポートページの「お問い合わせフォーム」からは /#contact で来るので、フォームまで開く
+      if (hash === "#contact") sheet = { kind: "contact" };
+    };
+    open();
+    // 入口を隠していた印（index.astro が付ける）を外す。このあとは data-ui で決まる
+    delete document.documentElement.dataset.direct;
+    addEventListener("hashchange", open);
     return () => {
+      removeEventListener("hashchange", open);
       journey.destroy();
       engine = null;
     };
@@ -148,7 +186,7 @@
         <div class={s.board}>
           <p class={s.boardHead}
             ><span>行き先を選ぶか、そのままスクロール</span><span
-              >訪問 {seen.length} / {ISLE_COUNT}<button type="button" hidden={seen.length === 0} onclick={() => engine?.resetSeen()}
+              >訪問 {seen.length} / {projects.length}<button type="button" hidden={seen.length === 0} onclick={() => engine?.resetSeen()}
                 >最初から</button
               ></span
             ></p
@@ -164,6 +202,7 @@
               >
             {/each}
           </div>
+          <p class={s.turn}><span class={s.fine}>島はドラッグで回せます</span><span class={s.coarse}>島は横になぞると回せます</span></p>
         </div>
       </article>
 
@@ -182,6 +221,7 @@
       </article>
 
       {#each projects as project, i (project.slug)}
+        {@const work = workOf(project.slug)}
         <article data-block data-pass tabindex="-1" class="{s.block} {s.pass}" style:--c={colorOf(project)}>
           <p data-eyebrow class={s.eyebrow}
             ><i class={s.swatch}></i><span>{two(i + 1)} / {two(projects.length)}{project.status ? ` ・ ${project.status}` : ""}</span
@@ -189,17 +229,24 @@
               ><b>{i === 0 ? profile.code : projects[i - 1].code}</b><i><u></u></i><b>{project.code}</b></span
             ></p
           >
+          <!-- 実物の画面。押すと詳しいページへ -->
+          {#if work?.screen}<a href="/works/{project.slug}" class={s.peek} tabindex="-1" aria-hidden="true"
+              ><img src={work.screen.src} srcset={work.screen.srcset} sizes="(max-aspect-ratio: 115/100) 84px, 150px" alt="" loading="lazy" decoding="async" /></a
+            >{/if}
           <h2 class={s.title}>{project.name}</h2>
           <p class={s.sum}>{project.summary}</p>
           <p class={s.detail}>{project.detail}</p>
           <p class={s.tech}>{#each project.tech as tech (tech)}<span>{tech}</span>{/each}</p>
           <div class={s.links}
-            ><button type="button" class={s.lnk} onclick={() => (sheet = { kind: "demo", project })}>デモを触る</button
+            >{#if work}<a href="/works/{project.slug}" class={s.lnk}>くわしく見る</a>{/if}<button
+              type="button"
+              class={s.lnk}
+              onclick={() => (sheet = { kind: "demo", project })}>デモを触る</button
             >{#if project.link}{@render siteLink(project.link.href, s.lnk, project.link.label)}{/if}{#if project.subLink}{@render siteLink(
                 project.subLink.href,
                 s.sublnk,
                 project.subLink.label,
-              )}{/if}{#if works.includes(project.slug)}<a href="/works/{project.slug}" class={s.sublnk}>しくみ</a>{/if}</div
+              )}{/if}</div
           >
         </article>
       {/each}
@@ -246,11 +293,11 @@
     {@const project = sheet.project}
     {#key project.slug}
       <Sheet title={`${project.name} のデモ`} accent={project.accent} onClose={() => (sheet = null)}>
-        <!-- デモは「デモを触る」を押したときに初めて読み込む -->
-        {#await import("@/components/site/ProjectVisual.svelte")}
+        <!-- デモは「デモを触る」を押したときに、その案件のものだけを読み込む -->
+        {#await demos[project.slug]()}
           <p>デモを読み込んでいます</p>
-        {:then { default: ProjectVisual }}
-          <ProjectVisual slug={project.slug} />
+        {:then { default: Demo }}
+          <Demo />
         {/await}
       </Sheet>
     {/key}
