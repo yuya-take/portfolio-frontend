@@ -1,110 +1,584 @@
 ---
+import { Image, getImage } from "astro:assets";
 import { getCollection, render } from "astro:content";
-import ProjectVisual from "@/components/site/ProjectVisual.svelte";
+import barlow600 from "@/components/journey/fonts/barlow-condensed-latin-600-normal.woff2?url";
+import mono400 from "@/components/journey/fonts/jetbrains-mono-latin-400-normal.woff2?url";
+import "@/components/journey/fonts/fonts.css";
 import Base from "@/layouts/Base.astro";
-import { projects } from "@/lib/site";
+import { profile, projects } from "@/lib/site";
 import type { GetStaticPaths, InferGetStaticPropsType } from "astro";
 
-// 案件ごとの詳しいページ。本文は src/content/works/<slug>.md、名前・説明・リンクは site.ts から取る
+// 案件ごとの詳しいページ。トップのチケットの続きとして、実物の画面、デモ、できることを順に置く。
+// 本文と画面は src/content/works/<slug>.mdx、名前・説明・リンクは site.ts から取る
 
 export const getStaticPaths = (async () => {
   const entries = await getCollection("works");
   return entries.map((entry) => {
     const project = projects.find((p) => p.slug === entry.id);
-    if (!project) throw new Error(`src/content/works/${entry.id}.md に合う案件が site.ts にありません`);
-    return { params: { slug: project.slug }, props: { entry, project } };
+    if (!project) throw new Error(`src/content/works/${entry.id}.mdx に合う案件が site.ts にありません`);
+    // 前後の案件。詳しいページがあるものだけを、トップと同じ順に並べる
+    const listed = projects.filter((p) => entries.some((e) => e.id === p.slug));
+    const at = listed.indexOf(project);
+    return { params: { slug: project.slug }, props: { entry, project, prev: listed[at - 1], next: listed[at + 1] } };
   });
 }) satisfies GetStaticPaths;
 
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 
-const { entry, project } = Astro.props;
+const { entry, project, prev, next } = Astro.props;
 const { Content } = await render(entry);
+const { screens, screensNote } = entry.data;
+const zooms = await Promise.all(screens.map(({ src }) => getImage({ src, width: 780, format: "webp" })));
+
+const two = (n: number) => String(n).padStart(2, "0");
+const number = `${two(projects.indexOf(project) + 1)} / ${two(projects.length)}`;
 const links = [project.link, project.subLink].filter((link) => link !== undefined);
+const external = (href: string) => (href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {});
+const isApp = project.tech.includes("iOS");
+const store = links.find((link) => link.href.startsWith("https://apps.apple.com/"))?.href;
+const around = [
+  { project: prev, label: "前の行き先" },
+  { project: next, label: "次の行き先" },
+];
 ---
 
-<Base project={project.slug} title={entry.data.title} description={entry.data.description}>
-  <div class="min-h-screen bg-paper text-ink" style={`--accent: ${project.accent}`}>
-    <main class="pb-16">
-      <div class="mx-auto max-w-2xl px-6 pt-16 leading-loose">
-        <p class="mb-10 text-xs tracking-[0.3em] text-sub">
-          <a class="hover:text-ink" href="/">Yuya Takemasa</a>
+<Base
+  project={project.slug}
+  title={`${project.name}：${project.summary}`}
+  description={project.detail}
+  themeColor="#efebe2"
+  shareAsPage
+  jsonLd={{
+    "@context": "https://schema.org",
+    "@type": isApp ? "MobileApplication" : "SoftwareSourceCode",
+    name: project.name,
+    description: `${project.summary}。${project.detail}`,
+    inLanguage: "ja",
+    author: { "@type": "Person", name: profile.name, url: new URL("/", Astro.site).href },
+    ...(isApp ? { operatingSystem: "iOS" } : { codeRepository: project.link?.href }),
+    ...(store ? { installUrl: store } : {}),
+  }}
+>
+  <Fragment slot="head">
+    {[barlow600, mono400].map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin="" />)}
+  </Fragment>
+
+  <div class="page" style={`--accent: ${project.accent}`}>
+    <header class="bar">
+      <a class="mark" href="/">{profile.name}</a>
+      <a class="back" href={`/#${project.slug}`} data-back>星に戻る</a>
+    </header>
+
+    <main>
+      <!-- トップのチケットの続き。ページを移るときも、チケットがそのまま広がる -->
+      <article class="pass">
+        <p class="eyebrow">
+          <i class="swatch"></i><span>{number}{project.status && ` ・ ${project.status}`}</span>
+          <span class="leg" aria-hidden="true"><b>{profile.code}</b><i><u></u></i><b>{project.code}</b></span>
         </p>
-        <h1 class="text-2xl font-semibold tracking-wide">{entry.data.title}</h1>
-        <p class="mt-6 text-[15px]">{project.name} は、{project.summary}です。{project.detail}</p>
-      </div>
-
-      <!-- トップのデモと同じ幅で置き、画面に入ってから読み込む -->
-      <div class="mx-auto mt-10 max-w-[868px] px-3 sm:px-6">
-        <ProjectVisual slug={project.slug} client:visible />
-      </div>
-
-      <div class="works mx-auto max-w-2xl px-6 leading-loose">
-        <Content />
-
-        <p class="mt-16 flex flex-wrap gap-x-6 gap-y-2 text-sm text-sub">
-          {
-            links.map((link) =>
-              link.href.startsWith("http") ? (
-                <a class="underline" href={link.href} target="_blank" rel="noopener noreferrer">
-                  {link.label} ↗
-                </a>
-              ) : (
-                <a class="underline" href={link.href}>
+        <h1>{project.name}</h1>
+        <p class="sum">{project.summary}</p>
+        <p class="detail">{project.detail}</p>
+        <p class="tech">{project.tech.map((tech) => <span>{tech}</span>)}</p>
+        {
+          links.length > 0 && (
+            <p class="links">
+              {links.map((link, i) => (
+                <a href={link.href} class={i === 0 ? "lnk" : "sublnk"} {...external(link.href)}>
                   {link.label}
+                  {link.href.startsWith("http") && " ↗"}
                 </a>
-              ),
-            )
-          }
-          <a class="underline" href="/">トップへ</a>
-        </p>
+              ))}
+            </p>
+          )
+        }
+      </article>
+
+      {
+        screens.length > 0 && (
+          <section class="screens" aria-label="実物の画面">
+            <ul>
+              {screens.map(({ src, alt, caption }, i) => (
+                <li>
+                  <button type="button" data-zoom={zooms[i].src} data-caption={caption} aria-label={`${caption}（拡大する）`}>
+                    <Image
+                      src={src}
+                      alt={alt}
+                      widths={[240, 420, 620, 780]}
+                      sizes="(min-width: 900px) 205px, 62vw"
+                      format="webp"
+                      quality={82}
+                      loading={i < 2 ? "eager" : "lazy"}
+                    />
+                  </button>
+                  <p>{caption}</p>
+                </li>
+              ))}
+            </ul>
+            {screensNote && <p class="note">{screensNote}</p>}
+          </section>
+        )
+      }
+
+      <div class="works">
+        <Content />
       </div>
+
+      <nav class="around" aria-label="前後の案件">
+        {
+          around.map(({ project: to, label }) =>
+            to ? (
+              <a href={`/works/${to.slug}`} style={`--accent: ${to.accent}`}>
+                <span class="label">{label}</span>
+                <span class="to">
+                  <i class="swatch" />
+                  <b>{to.code}</b>
+                  {to.name}
+                </span>
+              </a>
+            ) : (
+              <a href={`/#${project.slug}`} data-back>
+                <span class="label">ここまで</span>
+                <span class="to">星に戻る</span>
+              </a>
+            ),
+          )
+        }
+      </nav>
     </main>
   </div>
+
+  <!-- 画面を大きく見る -->
+  <dialog class="zoom" aria-label="実物の画面">
+    <img alt="" />
+    <p></p>
+    <button type="button">閉じる</button>
+  </dialog>
 </Base>
 
-<style>
-  /* Markdown の本文。サポートページの見出しと段落に揃える */
-  .works :global(h2) {
-    margin-top: 3rem;
-    font-size: 1rem;
-    line-height: 1.5rem;
-    font-weight: 600;
-    letter-spacing: 0.025em;
+<script>
+  // 画面の画像を押したら、大きく開く。外側を押すか Esc で閉じる
+  const dialog = document.querySelector<HTMLDialogElement>("dialog.zoom");
+  const [image, text, close] = dialog ? dialog.children : [];
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-zoom]")) {
+    button.addEventListener("click", () => {
+      if (!dialog || !(image instanceof HTMLImageElement) || !text) return;
+      image.src = button.dataset.zoom ?? "";
+      image.alt = button.querySelector("img")?.alt ?? "";
+      text.textContent = button.dataset.caption ?? "";
+      dialog.showModal();
+    });
   }
-  .works :global(h2)::before {
+  dialog?.addEventListener("click", (event) => {
+    if (event.target === dialog || event.target === close) dialog.close();
+  });
+
+  // トップから来た人は、履歴を戻って元の場所の続きから見られるようにする
+  type History = { currentEntry: { index: number } | null; entries(): { url: string | null }[] };
+  for (const link of document.querySelectorAll("[data-back]")) {
+    link.addEventListener("click", (event) => {
+      const nav = (window as unknown as { navigation?: History }).navigation;
+      const previous = nav?.currentEntry ? nav.entries()[nav.currentEntry.index - 1]?.url : null;
+      if (!previous || new URL(previous).pathname !== "/") return;
+      event.preventDefault();
+      history.back();
+    });
+  }
+</script>
+
+<style>
+  .page {
+    --display: var(--font-display);
+    --mono: var(--font-mono);
+    --rule: #cbc4b4;
+    min-height: 100vh;
+    background: #efebe2;
+    color: #191714;
+    line-height: 1.8;
+  }
+  .bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 14px max(20px, env(safe-area-inset-right, 0px)) 14px max(20px, env(safe-area-inset-left, 0px));
+  }
+  .mark {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 17px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .back {
+    font-size: 12px;
+    border-bottom: 1px solid var(--rule);
+  }
+  main {
+    max-width: 908px;
+    margin: 0 auto;
+    padding: clamp(24px, 6vh, 64px) 20px 96px;
+  }
+
+  /* ---------- チケット（journey.module.css の .pass と同じ形） ---------- */
+  .pass {
+    position: relative;
+    padding: 0 clamp(16px, 4vw, 36px) clamp(20px, 4vw, 34px);
+    border: 1px solid var(--rule);
+    view-transition-name: pass;
+  }
+  .eyebrow {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 calc(clamp(16px, 4vw, 36px) * -1) clamp(18px, 3vw, 30px);
+    padding: 12px clamp(16px, 4vw, 36px);
+    border-bottom: 1px dashed var(--rule);
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    color: #625d55;
+  }
+  /* 切り取り線の両端の、半円の切り欠き */
+  .eyebrow::before,
+  .eyebrow::after {
     content: "";
-    display: inline-block;
-    width: 0.5em;
-    height: 0.5em;
-    margin-right: 0.6em;
-    vertical-align: 0.1em;
+    position: absolute;
+    bottom: -6.5px;
+    width: 12px;
+    height: 12px;
+    border: 1px solid var(--rule);
+    border-radius: 50%;
+    background: #efebe2;
+  }
+  .eyebrow::before {
+    left: -7px;
+    clip-path: inset(0 0 0 50%);
+  }
+  .eyebrow::after {
+    right: -7px;
+    clip-path: inset(0 50% 0 0);
+  }
+  .swatch {
+    flex: none;
+    width: 9px;
+    height: 9px;
     background: rgb(var(--accent));
   }
-  .works :global(p),
-  .works :global(ul),
-  .works :global(table) {
-    margin-top: 0.75rem;
-    font-size: 15px;
+  .leg {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
   }
-  .works :global(ul) {
-    padding-left: 1.25rem;
+  .leg b {
+    font-weight: 500;
+  }
+  .leg b:last-child {
+    color: #191714;
+  }
+  .leg i {
+    position: relative;
+    width: clamp(28px, 12vw, 150px);
+    height: 1px;
+    background: rgb(var(--accent));
+  }
+  .leg u {
+    position: absolute;
+    right: -7px;
+    top: 50%;
+    width: 13px;
+    height: 11px;
+    transform: translateY(-50%);
+    background: #191714;
+    clip-path: polygon(
+      100% 50%,
+      62% 40%,
+      38% 0,
+      26% 0,
+      40% 40%,
+      14% 43%,
+      6% 20%,
+      0 20%,
+      5% 50%,
+      0 80%,
+      6% 80%,
+      14% 57%,
+      40% 60%,
+      26% 100%,
+      38% 100%,
+      62% 60%
+    );
+  }
+  h1 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(42px, 10vw, 92px);
+    line-height: 0.96;
+    letter-spacing: 0.005em;
+    overflow-wrap: anywhere;
+  }
+  .sum {
+    margin-top: 18px;
+    font-size: clamp(16px, 2.2vw, 19px);
+    font-weight: 600;
+    line-height: 1.7;
+  }
+  .detail {
+    margin-top: 8px;
+    max-width: 44em;
+    font-size: 14.5px;
+    line-height: 1.95;
+  }
+  .tech {
+    margin-top: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: #625d55;
+  }
+  .links {
+    margin-top: 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+  }
+  .lnk {
+    border: 1px solid #191714;
+    padding: 9px 16px;
+    font-size: 14px;
+    line-height: 1.5;
+    transition:
+      background 0.25s ease,
+      color 0.25s ease;
+  }
+  .sublnk {
+    font-size: 13px;
+    color: #625d55;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  @media (hover: hover) {
+    .lnk:hover {
+      background: #191714;
+      color: #efebe2;
+    }
+    .sublnk:hover,
+    .back:hover {
+      color: #191714;
+      border-color: #191714;
+    }
+  }
+
+  /* ---------- 実物の画面。狭い画面では横に送る ---------- */
+  .screens {
+    margin-top: 36px;
+  }
+  .screens ul {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+  }
+  .screens button {
+    display: block;
+    width: 100%;
+    cursor: zoom-in;
+    border: 1px solid #d8d2c5;
+  }
+  .screens img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .screens li p {
+    margin-top: 10px;
+    font-size: 12.5px;
+    line-height: 1.65;
+    text-wrap: balance;
+    word-break: auto-phrase;
+  }
+  .note {
+    margin-top: 14px;
+    font-size: 12px;
+    line-height: 1.7;
+    color: #625d55;
+  }
+  @media (max-width: 760px) {
+    .screens ul {
+      display: flex;
+      gap: 14px;
+      margin: 0 -20px;
+      padding: 0 20px;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-left: 20px;
+      scrollbar-width: none;
+    }
+    .screens li {
+      flex: none;
+      width: min(62vw, 280px);
+      scroll-snap-align: start;
+    }
+  }
+  .zoom {
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: center;
+    color: #efebe2;
+  }
+  .zoom::backdrop {
+    background: rgb(10 9 8 / 0.82);
+  }
+  .zoom img {
+    display: block;
+    margin: 0 auto;
+    height: min(82dvh, 848px);
+    width: auto;
+    max-width: calc(100vw - 32px);
+    object-fit: contain;
+  }
+  .zoom p {
+    margin-top: 12px;
+    font-size: 13px;
+  }
+  .zoom button {
+    margin-top: 6px;
+    font-size: 13px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  /* ---------- 本文。見出しを左、中身を右に置く。デモと図は幅いっぱい ---------- */
+  .works {
+    margin-top: 48px;
+    display: grid;
+    grid-template-columns: 13.5em minmax(0, 1fr);
+    column-gap: 36px;
+    font-size: 15px;
+    line-height: 2;
+  }
+  .works > :global(*) {
+    grid-column: 2;
+    min-width: 0;
+  }
+  /* 島の要素は、そのままでは箱を持たない（display: contents）ので、幅いっぱいの行にできない */
+  .works > :global(astro-island) {
+    display: block;
+    grid-column: 1 / -1;
+    margin: 30px 0 6px;
+  }
+  .works > :global(astro-island:first-child) {
+    margin-top: 0;
+  }
+  .works > :global(h2) {
+    grid-column: 1;
+    margin-top: 46px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.7;
+    position: relative;
+    padding: 2px 0 0 18px;
+    text-wrap: balance;
+    /* 使えるブラウザでは、語の途中で折り返さない */
+    word-break: auto-phrase;
+  }
+  .works > :global(h2)::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: calc(0.85em - 2px);
+    width: 8px;
+    height: 8px;
+    background: rgb(var(--accent));
+  }
+  .works > :global(h2 + *) {
+    margin-top: 46px;
+  }
+  .works > :global(p + p),
+  .works > :global(* + ul),
+  .works > :global(ul + p),
+  .works > :global(astro-island + p) {
+    margin-top: 14px;
+  }
+  /* 本文の要素だけに当てる（デモや図の中には届かせない） */
+  .works > :global(ul) {
+    padding-left: 1.2em;
     list-style: disc;
   }
-  .works :global(li + li) {
-    margin-top: 0.25rem;
+  .works > :global(ul > li + li) {
+    margin-top: 2px;
   }
-  .works :global(table) {
-    border-collapse: collapse;
-    font-variant-numeric: tabular-nums;
+  .works > :global(:not(astro-island) code) {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    overflow-wrap: anywhere;
   }
-  .works :global(th),
-  .works :global(td) {
-    padding: 0.2rem 2rem 0.2rem 0;
-    border-bottom: 1px solid #d8d2c5;
-    text-align: left;
+  @media (max-width: 760px) {
+    .works {
+      display: block;
+    }
+    .works > :global(h2 + *) {
+      margin-top: 8px;
+    }
+    .works > :global(astro-island) {
+      margin-left: -8px;
+      margin-right: -8px;
+    }
   }
-  .works :global(th) {
+
+  /* ---------- 前後の案件 ---------- */
+  .around {
+    margin-top: 80px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .around a {
+    border: 1px solid var(--rule);
+    padding: 12px 16px 14px;
+    transition: border-color 0.2s ease;
+  }
+  .around a:last-child {
+    text-align: right;
+  }
+  .label {
+    display: block;
+    font-size: 12px;
+    color: #625d55;
+  }
+  .to {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 15px;
     font-weight: 600;
+    line-height: 1.5;
+  }
+  .to b {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: #625d55;
+  }
+  @media (max-width: 560px) {
+    .to b {
+      display: none;
+    }
+  }
+  @media (hover: hover) {
+    .around a:hover {
+      border-color: #191714;
+    }
   }
 </style>

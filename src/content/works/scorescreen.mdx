@@ -1,0 +1,29 @@
+---
+share: screens/scorescreen/input.webp
+screens:
+  - src: ./screens/scorescreen/input.webp
+    alt: スコア入力の画面。2番の伊藤の打席にゴロを選び、打球の向きに遊撃を選んでいる
+    caption: 打席の入力。結果を選び、打球の向きを図で選ぶ
+  - src: ./screens/scorescreen/pitch.webp
+    alt: スコア入力の続き。最後の球のコースに外角低め、カウントに2ボール1ストライクを選んでいる
+    caption: コースとカウント。どちらも任意
+  - src: ./screens/scorescreen/player.webp
+    alt: 選手成績の画面。打率 .429、OPS 1.000 と、打球の向きごとの本数が並ぶ
+    caption: 選手ごとの成績と、打球の向き
+  - src: ./screens/scorescreen/team.webp
+    alt: チームの打撃成績の一覧。選手ごとの試合、打席、打数、安打が並ぶ
+    caption: チームの成績。見出しを押すと並べ替わる
+screensNote: 名前と数字は架空のものです。
+---
+
+import Demo from "@/components/site/works/ScoreScreenVisual.svelte";
+
+<Demo client:visible />
+
+## 結果を選ぶと次の打者へ進む
+
+打席の結果を選ぶと、アウトの数と打順が進みます。打球の向き、コース、球種も残せます。どれも入れなくて構いません。
+
+## 見られるのはチームの人だけ
+
+チームには招待コードで入ります。承認された人だけが記録を見られます。

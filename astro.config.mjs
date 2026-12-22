@@ -1,3 +1,4 @@
+import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
 import svelte from "@astrojs/svelte";
 import { defineConfig } from "astro/config";
@@ -12,8 +13,8 @@ const site =
 
 export default defineConfig({
   site,
-  // sitemap-index.xml を書き出す（robots.txt から案内する）
-  integrations: [svelte(), sitemap()],
+  // mdx は詳しいページの本文（src/content/works）、sitemap は sitemap-index.xml（robots.txt から案内する）
+  integrations: [svelte(), mdx(), sitemap()],
   // /dew や /dew/privacy を、末尾のスラッシュなしの URL のまま出す。
   // dew.html のように書き出し、Vercel の cleanUrls（vercel.json）で拡張子なしの URL に当てる
   build: { format: "file" },

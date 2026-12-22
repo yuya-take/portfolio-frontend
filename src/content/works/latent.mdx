@@ -1,0 +1,37 @@
+---
+share: screens/latent/list.webp
+screens:
+  - src: ./screens/latent/list.webp
+    alt: 一覧の画面。上のアイデアほど濃い文字で橙色ににじみ、下へ行くほど薄い青になっている
+    caption: 一覧。触れていないものほど、文字が薄い青になる
+  - src: ./screens/latent/home.webp
+    alt: ホームの画面。上に入力欄があり、キーボードが出ている。その下に、16日前のアイデアが1件浮かんでいる
+    caption: 開いた直後。すぐ書ける。下に、冷めかけた 1 件
+  - src: ./screens/latent/detail.webp
+    alt: 詳細の画面。本文だけがあり、下に温度を示す細い線がある
+    caption: 1 件を開いたところ。少しだけ温まる
+  - src: ./screens/latent/quiet.webp
+    alt: 淡いものの画面。長く触れていないアイデアが、最後に触れた月ごとに並ぶ
+    caption: 冷めきったものは、最後に触れた月ごとに
+screensNote: 画面の中のアイデアは見本です。
+---
+
+import Demo from "@/components/site/works/LatentVisual.svelte";
+
+<Demo client:visible />
+
+## 開くとすぐに書ける
+
+起動すると、入力欄にカーソルが入っています。題を付ける欄も、フォルダもありません。
+
+## 触れないと色が薄れる
+
+書いたばかりのアイデアは濃い色で、触れないまま日がたつと薄い青になります。薄れる速さは 3 段階から選べます。ホーム画面のウィジェットでも薄れていきます。
+
+## 警告や件数は出さない
+
+長く触れていなくても、警告や未処理の件数は出しません。薄れたアイデアも一覧に残ります。
+
+## 端末の外に送らない
+
+書いたものは端末の中にだけ保存します。

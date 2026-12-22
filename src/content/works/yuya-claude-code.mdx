@@ -1,0 +1,20 @@
+---
+# 画面を持たないので、実物の画面は無い
+screens: []
+---
+
+import Demo from "@/components/site/works/ClaudeCodeVisual.svelte";
+
+<Demo client:visible />
+
+## 手で変えたファイルは残す
+
+新しい版に入れ直しても、手で変えたファイルは上書きしません。残したファイルは一覧で知らせます。
+
+## 合う pack を選んで入れる
+
+pack を指定しなければ、プロジェクトの中身を見て、合うものを選びます。
+
+## Issue から PR まで進める
+
+`/orchestrate` に Issue をいくつか渡すと、それぞれを実装して PR を作ります。マージは人が行います。

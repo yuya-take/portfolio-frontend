@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ページを移るときの替わり方（使うかどうかは Base.astro の <head> で決める） */
+::view-transition-group(*) {
+  animation-duration: 0.45s;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+}
+
 @layer base {
   html {
     background: #efebe2;

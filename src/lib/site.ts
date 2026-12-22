@@ -54,9 +54,11 @@ export const projects: Project[] = [
     slug: "scorescreen",
     name: "ScoreScreen AI",
     code: "SSA",
-    summary: "野球のスコアブックをデジタルで記録し、AI が分析する iOS アプリ",
-    detail: "チームと選手を登録し、試合のスコアを入力すると、試合後に分析レポートを読めます。",
-    tech: ["iOS", "AI", "スポーツテック"],
+    summary: "野球のスコアをつけると、打率や OPS がその場で出る iOS アプリ",
+    detail:
+      "打席の結果をボタンで選び、打球の向きやコースも残せます。名前の AI は、これから作る試合レポートのことです。",
+    tech: ["iOS", "React Native", "Expo", "FastAPI", "Supabase", "AWS Lambda"],
+    status: "TestFlight",
     link: { href: "https://scorescreen-ai-lp.vercel.app/", label: "ランディングページを見る" },
     accent: "140 84 0",
   },
@@ -66,7 +68,7 @@ export const projects: Project[] = [
     code: "LTN",
     summary: "アイデアが時間とともに冷めていく iOS メモアプリ",
     detail:
-      "触れないメモはインクの色が薄れていき、冷めかけたものが 1 日 1 件だけホームに浮かびます。開くと色が戻ります。",
+      "触れないメモはインクの色が薄れていき、冷めかけたものが 1 日 1 件だけホームに浮かびます。開いたり書き足したりすると、色が少し戻ります。",
     tech: ["iOS", "React Native", "Expo", "SQLite"],
     status: "App Store",
     // 日本のストアの URL。名前の部分を省いた形（/jp/app/id…）は、ブラウザで開くとエラー画面になることがある
