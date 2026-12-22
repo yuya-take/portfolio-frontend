@@ -1,84 +1,10 @@
 <script lang="ts" module>
-  /**
-   * yuya-claude-code：入れる pack を選ぶと、依存する pack も一緒に入る。
-   * 依存関係と中身の数は、配布元の packs/<pack>/ に合わせている。
-   */
+  import { PACKS, type PackName, withNeeds } from "./models/packs";
 
-  type PackName = "core" | "review" | "dev-flow" | "python" | "frontend" | "rust";
-
-  type Pack = {
-    name: PackName;
-    needs: PackName[];
-    items: string;
-    skills: number;
-    agents: number;
-    rules: number;
-    hooks: number;
-  };
-
-  const PACKS: Pack[] = [
-    { name: "core", needs: [], items: "/setup /explain /skill-create", skills: 3, agents: 0, rules: 1, hooks: 0 },
-    {
-      name: "review",
-      needs: ["core"],
-      items: "/rv /refactor-clean、reviewer agent",
-      skills: 2,
-      agents: 9,
-      rules: 1,
-      hooks: 0,
-    },
-    {
-      name: "dev-flow",
-      needs: ["core", "review"],
-      items: "/issue-create /issue-refine /dev /orchestrate /pr /sync",
-      skills: 6,
-      agents: 0,
-      rules: 0,
-      hooks: 0,
-    },
-    {
-      name: "python",
-      needs: ["core"],
-      items: "/troubleshooting、ruff の自動フォーマット",
-      skills: 1,
-      agents: 0,
-      rules: 4,
-      hooks: 1,
-    },
-    {
-      name: "frontend",
-      needs: ["core"],
-      items: "/unslop-design、biome の自動フォーマット",
-      skills: 1,
-      agents: 0,
-      rules: 2,
-      hooks: 1,
-    },
-    {
-      name: "rust",
-      needs: ["core"],
-      items: "Rust の rules、cargo の permissions",
-      skills: 0,
-      agents: 0,
-      rules: 1,
-      hooks: 0,
-    },
-  ];
+  /** yuya-claude-code：入れる pack を選ぶと、依存する pack も一緒に入る。 */
 
   const INSTALL = "curl -fsSL https://raw.githubusercontent.com/yuya-take/yuya-claude-code/main/install.sh | bash";
   const COUNTED = ["skills", "agents", "rules", "hooks"] as const;
-
-  /** 選んだ pack に、依存する pack をたどって足す */
-  const withNeeds = (chosen: PackName[]) => {
-    const all = new Set<PackName>();
-    const add = (name: PackName) => {
-      if (all.has(name)) return;
-      all.add(name);
-      for (const need of PACKS.find((pack) => pack.name === name)?.needs ?? []) add(need);
-    };
-    chosen.forEach(add);
-    return all;
-  };
 </script>
 
 <script lang="ts">
@@ -86,7 +12,13 @@
   import { fade, play, toggle } from "./motion.svelte";
   import { SMALL, cn } from "./shared";
 
-  let { active }: { active: boolean } = $props();
+  // 画面に見えているか（DemoFrame が決める）
+  let active = $state(false);
+  // 一度画面に入ったら、行は出したままにする
+  let shown = $state(false);
+  $effect(() => {
+    if (active) shown = true;
+  });
 
   let chosen = $state<PackName[]>(["dev-flow"]);
   let copied = $state(false);
@@ -153,14 +85,14 @@
   </div>
 {/snippet}
 
-<DemoFrame title="yuya-claude-code" {control} {footer} hint="依存する pack は自動で入ります">
-  <ul class="border-t border-ink/75 text-[clamp(12px,2.1cqw,16.5px)]">
+<DemoFrame title="yuya-claude-code" bind:active {control} {footer} hint="依存する pack は自動で入ります">
+  <ul class="mt-3 border-t border-ink/75 text-[clamp(12px,2cqw,15.5px)]">
     {#each PACKS as pack, i (pack.name)}
       {@const picked = chosen.includes(pack.name)}
       {@const needed = !picked && installed.has(pack.name)}
       <li
         use:toggle={{
-          on: active,
+          on: shown,
           off: { opacity: 0, transform: "translateY(10px)" },
           at: { opacity: 1, transform: "translateY(0px)" },
           duration: 0.6,
@@ -171,7 +103,7 @@
           type="button"
           aria-pressed={picked}
           onclick={() => toggleChosen(pack.name)}
-          class="group grid w-full grid-cols-[auto_1fr] items-start gap-x-[0.9em] border-b border-ink/10 py-[clamp(0.35rem,1.4cqh,0.8rem)] [@container(min-width:520px)]:py-[clamp(0.6rem,2.7cqh,1.3rem)] text-left leading-[1.45] [@container(min-width:520px)]:leading-[1.55] [@container(min-width:520px)]:grid-cols-[auto_12.5em_1fr]"
+          class="group grid w-full grid-cols-[auto_1fr] items-start gap-x-[0.9em] border-b border-ink/10 py-[clamp(0.24rem,0.85cqh,0.6rem)] [@container(min-width:520px)]:py-[clamp(0.35rem,1.45cqh,0.8rem)] text-left leading-[1.45] [@container(min-width:520px)]:leading-[1.55] [@container(min-width:520px)]:grid-cols-[auto_12.5em_1fr]"
         >
           <span
             aria-hidden="true"

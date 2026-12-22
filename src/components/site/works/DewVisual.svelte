@@ -2,27 +2,38 @@
   import { onDestroy, untrack } from "svelte";
   import DemoFrame from "./DemoFrame.svelte";
   import Segmented from "./Segmented.svelte";
+  import { ANCHORS, type Ignored, type Observation, type Soil, learn, scheduledInterval } from "./models/dew";
   import { EASE, Spring, fade, move, play } from "./motion.svelte";
   import { type Rgb, SMALL, cn, mixRgb } from "./shared";
 
   /**
    * Dew：水やりの間隔を設定させない。「水をあげた」の 1 タップと、
    * 任意の土の回答から株ごとの間隔を学習し、季節で伸び縮みさせる。
+   * 間隔の決め方はアプリと同じ計算（models/dew.ts）。
    */
 
   const GREEN: Rgb = [61, 90, 69];
   const DRY: Rgb = [176, 150, 84];
 
-  // 季節による補正。冬は伸ばし、夏は縮める
-  const SEASONS = { 春: 1, 夏: 0.75, 秋: 1, 冬: 1.5 } as const;
+  // 季節の係数。アプリは年 4 点のあいだを折れ線でつなぐ。ここでは、その 4 点を選ぶ
+  const [WINTER, SPRING, SUMMER, AUTUMN] = ANCHORS;
+  const SEASONS = { 春: SPRING.f, 夏: SUMMER.f, 秋: AUTUMN.f, 冬: WINTER.f };
   type Season = keyof typeof SEASONS;
   const SEASON_NAMES = Object.keys(SEASONS) as Season[];
 
-  const ANSWERS = [
-    { label: "カラカラだった", delta: -0.5, note: "遅すぎたようです。次から少し早めに知らせます。" },
-    { label: "ちょうど乾いてた", delta: 0, note: "推定どおり。間隔はそのままにします。" },
-    { label: "まだ湿ってた", delta: 0.5, note: "早すぎたようです。次から少し間をあけます。" },
-  ] as const;
+  const ANSWERS: { soil: Soil; label: string }[] = [
+    { soil: "dry", label: "カラカラだった" },
+    { soil: "ok", label: "ちょうど乾いてた" },
+    { soil: "wet", label: "まだ湿ってた" },
+  ];
+  // 学習に使わなかった理由
+  const IGNORED: Record<Ignored, string> = {
+    "on-schedule": "予定どおりだったので、間隔はそのままです。",
+    "late-anyway": "予定をだいぶ過ぎていたので、乾いていて当然です。間隔は変えません。",
+    "early-anyway": "予定よりだいぶ早いので、湿っていて当然です。間隔は変えません。",
+  };
+  // 誰も触れていない間に、自動で答える順（ANSWERS の番号）
+  const SCRIPT = [0, 1, 2, 1];
 
   const DAYS_PER_SECOND = 0.55;
   const TICK = 100;
@@ -40,19 +51,24 @@
   // 下の段（土の質問と、水やりのボタン）を入れ替えるときの動き
   const SWAP = { duration: 0.35 };
 
-  let { active }: { active: boolean } = $props();
+  // 画面に見えているか（DemoFrame が決める）
+  let active = $state(false);
 
   let base = $state(4);
+  // これまでに学習した回数。最初の 3 回は大きく動かす
+  let count = $state(0);
   let season = $state<Season>("春");
   let elapsed = $state(1.6);
   let history = $state([3, 4, 4]);
   let asking = $state(false);
   let note = $state<string | null>(null);
   let splash = $state(0);
+  // 水をあげたときの観測。土の様子を答えたら、これで学習する
+  let observed: Observation = { elapsed: 0, scheduled: 0, daysLate: 0 };
   // 誰も触れていない間は、自動で水やりを繰り返して見せる
   let auto = $state(true);
 
-  const interval = $derived(base * SEASONS[season]);
+  const interval = $derived(scheduledInterval(base, SEASONS[season]));
   const dryness = $derived(elapsed / interval);
   const remaining = $derived(Math.ceil(interval - elapsed - 0.001));
   const due = $derived(remaining <= 0);
@@ -80,6 +96,7 @@
   });
 
   const water = () => {
+    observed = { elapsed, scheduled: interval, daysLate: Math.round(elapsed) - Math.round(interval) };
     const days = Math.max(1, Math.round(elapsed));
     history = [...history.slice(-2), days];
     elapsed = 0;
@@ -89,16 +106,20 @@
   };
 
   const answer = (index: number) => {
-    const choice = ANSWERS[index];
-    base = Math.min(9, Math.max(1.5, base + choice.delta));
-    note = choice.note;
+    const result = learn(base, count, ANSWERS[index].soil, observed, SEASONS[season]);
+    if ("ignored" in result) {
+      note = IGNORED[result.ignored];
+    } else {
+      note = `間隔を ${base.toFixed(1)} 日から ${result.base.toFixed(1)} 日に${result.base < base ? "縮めました" : "延ばしました"}。`;
+      ({ base, count } = result);
+    }
     asking = false;
   };
 
   $effect(() => {
     if (!active || !auto) return;
     if (asking) {
-      const timer = window.setTimeout(() => answer(1), 2200);
+      const timer = window.setTimeout(() => answer(SCRIPT[(splash - 1) % SCRIPT.length]), 2200);
       return () => window.clearTimeout(timer);
     }
     if (dryness >= 1.12) water();
@@ -191,7 +212,7 @@
   </div>
 {/snippet}
 
-<DemoFrame title="Dew" {control} {footer} hint="水をあげて、季節を変えてみてください">
+<DemoFrame title="Dew" bind:active {control} {footer} hint="水をあげて、季節を変えてみてください">
   <!-- 狭いときは「鉢・残り日数／内訳」の 2 段、広いときは鉢の右に残り日数と内訳を積む -->
   <div
     class="grid min-h-0 flex-1 grid-cols-[auto_1fr] content-center items-center gap-x-[5cqw] gap-y-[3cqh] py-[2cqh] [grid-template-areas:'plant_count''detail_detail'] [@container(min-width:520px)]:[grid-template-areas:'plant_count''plant_detail'] [@container(min-width:520px)]:[grid-template-rows:1fr_1fr]"

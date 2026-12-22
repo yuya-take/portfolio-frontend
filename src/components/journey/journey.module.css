@@ -23,6 +23,7 @@
   font-size: 16px;
   line-height: 1.8;
   overflow-x: clip;
+  transition: background-color 0.8s ease, color 0.8s ease;
 }
 /* 夜と昼は、ページの中のスイッチで切り替える（閲覧側のテーマには合わせない） */
 .journey[data-sky="day"] {
@@ -54,8 +55,19 @@
   height: 100%;
   display: block;
 }
+/* 星が描けるまでは、空の色だけを見せておく。横に動かすと島を回せる（縦はスクロール） */
 .journey .gl {
   z-index: 0;
+  opacity: 0;
+  transition: opacity 1.4s ease;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.journey .gl[data-live] {
+  opacity: 1;
+}
+.journey .gl[data-held] {
+  cursor: grabbing;
 }
 .journey .ov {
   z-index: 1;
@@ -161,7 +173,11 @@
   text-align: center;
   padding-left: max(20px, env(safe-area-inset-left, 0px));
   padding-right: max(20px, env(safe-area-inset-right, 0px));
+  pointer-events: none;
   transition: opacity 0.45s ease, visibility 0s linear 0s;
+}
+.journey .gate button {
+  pointer-events: auto;
 }
 .journey .gateTop,
 .journey .gateBottom {
@@ -186,6 +202,11 @@
   visibility: hidden;
   pointer-events: none;
   transition: opacity 0.45s ease, visibility 0s linear 0.45s;
+}
+/* /#dew のように場所を決めて来たときは、動き出す前の入口も見せない（index.astro が印を付ける） */
+:global(html[data-direct]) .journey .gate {
+  visibility: hidden;
+  transition: none;
 }
 .journey[data-ui="flight"] .gateTop,
 .journey[data-ui="orbit"] .gateTop {
@@ -285,14 +306,15 @@
   opacity: 0.8;
   text-shadow: 0 0 3px var(--sky), 0 0 8px var(--sky), 0 0 14px var(--sky);
 }
-.journey .hint .coarse {
+/* 操作の案内は、マウスで使う画面と指で使う画面で言葉を変える */
+.journey .coarse {
   display: none;
 }
 @media (hover: none), (pointer: coarse) {
-  .journey .hint .fine {
+  .journey .fine {
     display: none;
   }
-  .journey .hint .coarse {
+  .journey .coarse {
     display: inline;
   }
 }
@@ -484,6 +506,13 @@
   gap: 10px 18px;
   margin-top: 24px;
 }
+/* チケットのボタンは 1 段に収まるよう、少し詰める */
+.journey .pass .links {
+  gap: 10px 12px;
+}
+.journey .pass .lnk {
+  padding-inline: 14px;
+}
 .journey .lnk {
   appearance: none;
   cursor: pointer;
@@ -535,6 +564,7 @@
   border: 1px solid var(--rule);
   background: var(--sky);
   background: color-mix(in srgb, var(--sky) 84%, transparent);
+  transition: background-color 0.8s ease, border-color 0.8s ease;
 }
 .journey .pass .eyebrow {
   position: relative;
@@ -566,7 +596,29 @@
   clip-path: inset(0 50% 0 0);
 }
 .journey .pass .title {
-  font-size: clamp(40px, 5vw, 72px);
+  font-size: clamp(36px, 3.85vw, 58px);
+}
+/* 詳しいページへ移るとき、読んでいたチケットがそのまま広がる（works/[slug].astro のチケットと同じ名前） */
+.journey .pass[data-on] {
+  view-transition-name: pass;
+}
+/* アプリの実物の画面。文章の右に置き、下はチケットの中ほどで切る */
+.journey .peek {
+  float: right;
+  width: clamp(104px, 9.6vw, 150px);
+  aspect-ratio: 0.56;
+  margin: 2px 0 0 24px;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+}
+.journey .peek img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* 夜は、明るい画面が文字より目立ちすぎないように少し落とす */
+.journey:not([data-sky]) .peek img {
+  filter: brightness(0.9);
 }
 /* 前の場所からこの島までの区間。スクロールに合わせて飛行機が進む（--p は engine.ts が渡す） */
 .journey .leg {
@@ -653,6 +705,16 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
+}
+.journey .turn {
+  margin: 9px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--sub);
+}
+/* 星が描けないときは、回す島も無い */
+.journey .gl[hidden] ~ main .turn {
+  display: none;
 }
 .journey .tk {
   all: unset;
@@ -779,6 +841,18 @@
     opacity: 1;
   }
 }
+/* 指で使う画面では、見えていない名前が島の上で指を受け取らないようにする */
+@media (hover: none) {
+  .journey .rail {
+    pointer-events: none;
+  }
+  .journey .rail button {
+    pointer-events: auto;
+  }
+  .journey .rail button:not([aria-current="true"], :focus-visible) span {
+    display: none;
+  }
+}
 .journey .rail button:focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
@@ -849,6 +923,14 @@
 
 /* ---------- 縦長の画面：星を上、欄を下 ---------- */
 @media (max-aspect-ratio: 115 / 100) {
+  /* 手前（画面の下）には 1 つ前の島が見えるので、文字の下には空の色を敷く。濃さは engine.ts が欄の濃さに合わせる */
+  .journey .stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: var(--veil, 1);
+    background: linear-gradient(to bottom, transparent 42%, color-mix(in srgb, var(--sky) 92%, transparent) 60%);
+  }
   .journey .block {
     top: auto;
     bottom: calc(env(safe-area-inset-bottom, 0px) + 40px);
@@ -869,7 +951,12 @@
     padding: 11px 16px;
   }
   .journey .pass .title {
-    font-size: clamp(34px, 10vw, 56px);
+    font-size: clamp(32px, 9vw, 56px);
+  }
+  .journey .peek {
+    width: clamp(56px, 18.5vw, 150px);
+    aspect-ratio: 0.62;
+    margin: 0 0 4px 12px;
   }
   .journey .board {
     margin-top: 14px;
@@ -956,6 +1043,114 @@
   .journey .sum {
     margin-top: 8px;
     font-size: 14px;
+  }
+}
+/* 幅か高さがとても小さい縦長の画面（iPhone SE の初代など）では、技術の名前も省き、チケットの上の行を詰める */
+@media (max-aspect-ratio: 115 / 100) and (max-height: 600px) {
+  .journey .turn,
+  .journey .pass .tech {
+    display: none;
+  }
+  .journey .rail {
+    top: 24%;
+  }
+}
+@media (max-width: 350px) {
+  .journey .pass .eyebrow {
+    gap: 7px;
+    font-size: 11px;
+    letter-spacing: 0.01em;
+  }
+  .journey .leg {
+    gap: 7px;
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+  .journey .leg i {
+    width: 22px;
+  }
+}
+/* 横向きのスマートフォン。欄が上下に切れると読む手段が無いので、補足を省いて 1 画面に収める */
+@media (min-aspect-ratio: 115 / 100) and (max-height: 560px) {
+  .journey .block {
+    top: calc(50% + 22px);
+    width: min(47vw, 31em);
+  }
+  .journey .pass {
+    width: min(47vw, 34em);
+    padding-bottom: 14px;
+  }
+  .journey .eyebrow {
+    margin-bottom: 8px;
+  }
+  .journey .pass .eyebrow {
+    margin-bottom: 12px;
+    padding-block: 7px;
+  }
+  .journey .pass .title {
+    font-size: 30px;
+  }
+  .journey .sum {
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  .journey .turn,
+  .journey .detail,
+  .journey .pass .tech {
+    display: none;
+  }
+  .journey .peek {
+    width: 84px;
+    aspect-ratio: 0.62;
+  }
+  .journey .links {
+    margin-top: 14px;
+  }
+  .journey .pass .lnk {
+    padding: 6px 11px;
+    font-size: 13px;
+  }
+  .journey .leadTitle {
+    font-size: 19px;
+  }
+  .journey .board {
+    margin-top: 12px;
+  }
+  .journey .tk {
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+  .journey .bio {
+    margin-bottom: 6px;
+    font-size: 12.5px;
+    line-height: 1.65;
+  }
+  .journey .who {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+  .journey .avatar {
+    width: 48px;
+    height: 48px;
+  }
+  .journey .facts {
+    gap: 0 16px;
+    font-size: 12px;
+  }
+  .journey .skills {
+    gap: 5px;
+  }
+  .journey .skills > div {
+    padding-top: 5px;
+  }
+  .journey .skills dt,
+  .journey .skills dd {
+    font-size: 11px;
+    line-height: 1.7;
+  }
+  .journey .copy {
+    margin-top: 12px;
   }
 }
 @media (max-width: 560px) {

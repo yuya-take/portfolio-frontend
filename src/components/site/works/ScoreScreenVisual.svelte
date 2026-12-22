@@ -1,295 +1,234 @@
-<script lang="ts">
-  import DemoFrame from "./DemoFrame.svelte";
-  import { EASE, bounce, fade, move, play } from "./motion.svelte";
-  import { SMALL, cn } from "./shared";
+<script lang="ts" module>
+  import {
+    type Counts,
+    DIRECTIONS,
+    type Direction,
+    FIELD,
+    INFIELD_PATH,
+    OUTFIELD_PATH,
+    RESULTS,
+    type Result,
+    directionName,
+    formatRate,
+    hasBattedBall,
+    labelOf,
+    outsOf,
+    rates,
+  } from "./models/scorescreen";
 
   /**
-   * ScoreScreen AI：試合を記録すると、スコアボードと打球の分布が埋まっていき、
-   * 試合が終わると AI の分析が届く。
+   * ScoreScreen AI：打席の結果をボタンで選ぶと、その打者の打率・出塁率・長打率・OPS がその場で変わる。
+   * 数え方と式はアプリと同じ（models/scorescreen.ts）。名前と、これまでの成績は見本。
    */
 
-  type Game = {
-    away: number[];
-    home: (number | null)[];
-    hits: { away: number[]; home: number[] };
-    errors: { away: number; home: number };
-    report: string;
+  const LINEUP: { name: string; counts: Counts }[] = [
+    { name: "佐藤", counts: { "1B": 9, "2B": 3, "3B": 1, SO: 6, GO: 12, FO: 7, BB: 5, HBP: 1, SH: 1 } },
+    { name: "鈴木", counts: { "1B": 8, "2B": 2, SO: 5, GO: 13, FO: 8, BB: 5, SH: 3 } },
+    { name: "高橋", counts: { "1B": 9, "2B": 4, HR: 2, SO: 7, GO: 9, FO: 9, BB: 4, SF: 1 } },
+    { name: "田中", counts: { "1B": 6, "2B": 3, "3B": 1, HR: 3, SO: 9, GO: 7, FO: 9, BB: 6, SF: 1 } },
+    { name: "伊藤", counts: { "1B": 7, "2B": 2, SO: 8, GO: 11, FO: 8, DP: 1, BB: 3 } },
+    { name: "渡辺", counts: { "1B": 6, "2B": 2, SO: 9, GO: 10, FO: 8, E: 1, BB: 4, HBP: 1 } },
+    { name: "山本", counts: { "1B": 8, "2B": 1, SO: 6, GO: 12, FO: 7, BB: 2, SH: 2 } },
+    { name: "中村", counts: { "1B": 6, "2B": 1, SO: 10, GO: 9, FO: 7, BB: 3 } },
+    { name: "小林", counts: { "1B": 5, SO: 13, GO: 8, FO: 4, DP: 1, BB: 2, SH: 3 } },
+  ];
+
+  // 誰も触れていない間に、自動で入れて見せる打席
+  const SCRIPT: { result: Result; direction?: Direction }[] = [
+    { result: "1B", direction: "LC" },
+    { result: "BB" },
+    { result: "2B", direction: "RC" },
+    { result: "SF", direction: "CF" },
+    { result: "GO", direction: "SS" },
+    { result: "SO" },
+    { result: "HR", direction: "LF" },
+    { result: "SH", direction: "P" },
+  ];
+
+  const STATS = [
+    { key: "avg", label: "打率" },
+    { key: "obp", label: "出塁率" },
+    { key: "slg", label: "長打率" },
+    { key: "ops", label: "OPS" },
+  ] as const;
+
+  type Rates = ReturnType<typeof rates>;
+  type Record = { order: number; text: string; before: Rates; after: Rates };
+</script>
+
+<script lang="ts">
+  import DemoFrame from "./DemoFrame.svelte";
+  import { fade, move, play } from "./motion.svelte";
+  import { SMALL, cn } from "./shared";
+
+  // 画面に見えているか（DemoFrame が決める）
+  let active = $state(false);
+
+  let lineup = $state(LINEUP.map((batter) => ({ ...batter, counts: { ...batter.counts } })));
+  let order = $state(1);
+  let inning = $state(3);
+  let outs = $state(1);
+  let picked = $state<Result | null>(null);
+  let direction = $state<Direction | null>(null);
+  let last = $state<Record | null>(null);
+  let added = $state(0);
+  // 誰も触れていない間は、自動で打席を入れて見せる
+  let auto = $state(true);
+
+  const batter = $derived(lineup[order]);
+  const fieldOpen = $derived(picked !== null && hasBattedBall(picked));
+  const shown = $derived(last ?? { order, text: "", before: rates(batter.counts), after: rates(batter.counts) });
+
+  const pick = (result: Result) => {
+    picked = result;
+    if (!hasBattedBall(result)) direction = null;
   };
 
-  const GAMES: Game[] = [
-    {
-      away: [0, 1, 0, 0, 2, 0, 0, 1, 0],
-      home: [2, 0, 0, 1, 0, 0, 3, 0, null],
-      hits: { away: [1, 2, 0, 1, 2, 1, 0, 1, 1], home: [2, 1, 0, 2, 1, 0, 3, 1, 0] },
-      errors: { away: 1, home: 0 },
-      report:
-        "7回の3得点は、すべて2アウトから。下位打線の出塁が流れを変えました。次戦は7番を2番に上げる打順を提案します。",
-    },
-    {
-      away: [1, 0, 0, 3, 0, 0, 0, 0, 1],
-      home: [0, 0, 2, 0, 0, 1, 0, 0, 0],
-      hits: { away: [2, 0, 1, 3, 0, 1, 0, 1, 2], home: [0, 1, 2, 0, 1, 2, 0, 1, 0] },
-      errors: { away: 0, home: 2 },
-      report:
-        "失点の6割が四球で出した走者から。先発の球数は4回に急増しています。継投の目安を80球に置くことを提案します。",
-    },
-  ];
-
-  const HALF_INNINGS = 18;
-  const STEP_MS = 430;
-  const HOLD_MS = 7000;
-
-  // グラウンドの座標系（viewBox 300×200）。ホームベースを中心に左右 45°
-  const HOME = { x: 150, y: 188 };
-  const FENCE = 165;
-  const BASES = [
-    [150, 188],
-    [193.8, 144.2],
-    [150, 100.4],
-    [106.2, 144.2],
-  ];
-
-  const TEAMS = ["away", "home"] as const;
-  const COLUMNS = ["runs", "hits", "errors"] as const;
-  type Team = (typeof TEAMS)[number];
-  type Dot = { x: number; y: number; team: Team; step: number };
-
-  /** 試合ごとに同じ場所へ打球が落ちるよう、種つきの乱数で散らす */
-  const sprayDots = (game: Game, seed: number): Dot[] => {
-    let state = seed;
-    const random = () => {
-      state = (state * 1664525 + 1013904223) % 4294967296;
-      return state / 4294967296;
-    };
-    const dots: Dot[] = [];
-    for (let inning = 0; inning < 9; inning++) {
-      for (const team of ["away", "home"] as const) {
-        for (let i = 0; i < game.hits[team][inning]; i++) {
-          const angle = (random() * 2 - 1) * 0.72;
-          const reach = (0.4 + random() * 0.52) * FENCE;
-          dots.push({
-            x: HOME.x + Math.sin(angle) * reach,
-            y: HOME.y - Math.cos(angle) * reach,
-            team,
-            step: inning * 2 + (team === "home" ? 1 : 0),
-          });
-        }
-      }
+  const add = () => {
+    if (picked === null) return;
+    const before = rates(batter.counts);
+    lineup[order].counts[picked] = (batter.counts[picked] ?? 0) + 1;
+    const after = rates(lineup[order].counts);
+    last = { order, text: `${direction ? `${directionName(direction)} ` : ""}${labelOf(picked)}`, before, after };
+    added += 1;
+    outs += outsOf(picked);
+    if (outs >= 3) {
+      outs = 0;
+      inning = inning >= 9 ? 1 : inning + 1;
     }
-    return dots;
+    order = (order + 1) % lineup.length;
+    picked = null;
+    direction = null;
   };
 
-  const sum = (values: (number | null)[]) => values.reduce<number>((total, value) => total + (value ?? 0), 0);
-
-  // SVG の円や線を、自分の中心を軸に拡大する（framer-motion が SVG に付けていたものと同じ）
-  const CENTER = "transform-box: fill-box; transform-origin: 50% 50%";
-  const scale = (value: number) => ({ transform: `scale(${value})` });
-
-  let { active }: { active: boolean } = $props();
-
-  let gameIndex = $state(0);
-  let step = $state(0);
-  let extra = $state<{ x: number; y: number; key: number }[]>([]);
-
-  const game = $derived(GAMES[gameIndex]);
-  const dots = $derived(sprayDots(game, 7 + gameIndex * 31));
-  const finished = $derived(step >= HALF_INNINGS);
-
-  // 半イニングずつ試合を進める
+  // 結果を選ぶ → 向きを選ぶ → 追加する、の順に進める
   $effect(() => {
-    if (!active || finished) return;
-    const timer = window.setInterval(() => {
-      step += 1;
-    }, STEP_MS);
-    return () => window.clearInterval(timer);
-  });
-
-  // レポートを読める時間だけ置いて、次の試合へ
-  $effect(() => {
-    if (!active || !finished) return;
-    const timer = window.setTimeout(() => {
-      gameIndex = (gameIndex + 1) % GAMES.length;
-      step = 0;
-      extra = [];
-    }, HOLD_MS);
+    if (!active || !auto) return;
+    const step = SCRIPT[added % SCRIPT.length];
+    const run =
+      picked === null
+        ? { wait: added === 0 ? 700 : 2100, act: () => pick(step.result) }
+        : step.direction && direction === null
+          ? { wait: 550, act: () => (direction = step.direction ?? null) }
+          : { wait: 750, act: add };
+    const timer = window.setTimeout(run.act, run.wait);
     return () => window.clearTimeout(timer);
   });
 
-  const shown = (team: Team, inning: number) => step > inning * 2 + (team === "home" ? 1 : 0);
-  const totals = (team: Team) => {
-    const runs = sum(game[team].filter((_, inning) => shown(team, inning)));
-    const hits = sum(game.hits[team].filter((_, inning) => shown(team, inning))) + (team === "home" ? extra.length : 0);
-    return { runs, hits, errors: finished ? game.errors[team] : 0 };
-  };
-
-  const status = $derived(finished ? "試合終了" : `${Math.floor(step / 2) + 1}回${step % 2 === 0 ? "表" : "裏"}`);
-
-  const hit = (event: PointerEvent & { currentTarget: SVGSVGElement }) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    // preserveAspectRatio（中央寄せ）で生じる余白を差し引いて、viewBox の座標に直す
-    const ratio = Math.min(rect.width / 300, rect.height / 200);
-    const x = (event.clientX - rect.left - (rect.width - 300 * ratio) / 2) / ratio;
-    const y = (event.clientY - rect.top - (rect.height - 200 * ratio) / 2) / ratio;
-    const dx = x - HOME.x;
-    const dy = HOME.y - y;
-    if (dy > 0 && Math.abs(dx) <= dy && Math.hypot(dx, dy) <= FENCE) {
-      extra = [...extra.slice(-11), { x, y, key: Date.now() }];
-    }
+  const byHand = (act: () => void) => () => {
+    auto = false;
+    act();
   };
 </script>
 
 {#snippet control()}
-  <span class={cn(SMALL, "flex items-center gap-2 text-sub")}>
-    <span class={cn("h-1.5 w-1.5 rounded-full", finished ? "bg-ink/30" : "animate-pulse bg-accent")}></span>
-    {status}
-  </span>
+  <p class={cn(SMALL, "flex items-center gap-3 text-sub")}>
+    <span class="tabular-nums">{inning}回</span>
+    <span class="flex items-center gap-1.5">
+      {#each [0, 1] as i (i)}
+        <span aria-hidden="true" class={cn("h-2 w-2 rounded-full border border-accent transition-colors duration-300", outs > i && "bg-accent")}></span>
+      {/each}
+      <span>{outs}アウト</span>
+    </span>
+  </p>
 {/snippet}
 
 {#snippet footer()}
-  <div class="mb-4 border-t border-ink/15 pt-[clamp(0.6rem,2cqw,1rem)]">
-    <p class={cn(SMALL, "mb-1.5 text-accent")}>AI レポート</p>
-    <!-- 文章の長さぶんの高さを先に確保して、切り替えで上下に揺れないようにする -->
-    <p class="relative text-[clamp(11.5px,2.1cqw,17px)] leading-[1.85]"><span class="invisible" aria-hidden="true">{game.report}</span><span
-        class={cn("absolute inset-0 transition-opacity duration-700", finished ? "opacity-0" : "opacity-100")}
-        aria-hidden={finished}><span class="text-sub">試合を記録しています。終了すると、ここに分析が届きます。</span></span><span
-        class={cn("absolute inset-0 transition-opacity duration-700", finished ? "opacity-100" : "opacity-0")}
-        aria-hidden={!finished}>{game.report}</span></p>
+  <div class="mb-[clamp(0.6rem,2cqh,1rem)] border-t border-ink/75 pt-[clamp(0.5rem,1.6cqh,0.9rem)]">
+    <p class={cn(SMALL, "flex items-baseline gap-x-3")}>
+      <span class="font-medium">{shown.order + 1}番 {lineup[shown.order].name}</span>
+      <span class="text-accent">{shown.text}</span>
+      <span class="ml-auto text-sub">{shown.after.atBats} 打数 {shown.after.hits} 安打</span>
+    </p>
+    <dl class="mt-[clamp(0.3rem,1cqh,0.6rem)] grid grid-cols-4 gap-x-3">
+      {#each STATS as stat (stat.key)}
+        {@const before = formatRate(shown.before[stat.key])}
+        {@const after = formatRate(shown.after[stat.key])}
+        <div>
+          <dt class="text-[clamp(10.5px,1.05cqw,13px)] text-sub">{stat.label}</dt>
+          <dd class="tabular-nums leading-tight">
+            {#key added}<span
+                class={cn(
+                  "inline-block text-[clamp(1.05rem,3.6cqw,2rem)] font-medium tracking-[-0.01em]",
+                  before !== after && "text-accent",
+                )}
+                use:play={(el) => {
+                  if (before === after) return;
+                  fade(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 0.4 });
+                  move(el, [{ transform: "translateY(6px)" }, { transform: "translateY(0px)" }], { duration: 0.4 });
+                }}>{after}</span
+              >{/key}
+            <span class="block text-[clamp(10px,1cqw,12.5px)] text-sub">{last ? `前 ${before}` : " "}</span>
+          </dd>
+        </div>
+      {/each}
+    </dl>
   </div>
 {/snippet}
 
-<DemoFrame title="ScoreScreen AI" {control} {footer} hint="グラウンドをクリックで、安打を記録">
-  <!-- スコアボード -->
-  <div class="tabular-nums mt-[2.5cqh] text-[clamp(10.5px,2.2cqw,20px)] leading-none" aria-hidden="true">
-    <div class="grid grid-cols-[3.4em_repeat(9,minmax(0,1fr))_0.8em_repeat(3,minmax(0,1.25fr))] gap-y-[0.75em] text-center">
-      <span></span>
-      {#each { length: 9 }, inning}
-        <span class="text-[0.8em] text-sub">{inning + 1}</span>
-      {/each}
-      <span></span>
-      {#each ["R", "H", "E"] as label (label)}
-        <span class="text-[0.8em] text-sub">{label}</span>
-      {/each}
-
-      {#each TEAMS as team (team)}
-        {@const total = totals(team)}
-        <span class="flex h-[1.9em] items-center text-[0.8em] text-sub">{team === "away" ? "AWAY" : "HOME"}</span>
-        {#each game[team] as runs, inning}
-          {@const current = !finished && step === inning * 2 + (team === "home" ? 1 : 0)}
-          <span
-            class={cn(
-              "relative flex h-[1.9em] items-center justify-center",
-              current && "bg-accent/10 ring-1 ring-inset ring-accent/60",
-            )}
-          >
-            {#if shown(team, inning)}
-              <span
-                class={cn(runs ? "font-medium text-accent" : "text-ink/45")}
-                use:play={(el) => {
-                  fade(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 0.3 });
-                  move(el, [{ transform: "translateY(-6px)" }, { transform: "translateY(0px)" }], { duration: 0.3 });
-                }}>{runs ?? "x"}</span
+<DemoFrame title="ScoreScreen AI" bind:active {control} {footer} hint="結果を選んで、打席を追加">
+  <div
+    class="grid min-h-0 flex-1 content-center items-center gap-x-[5cqw] gap-y-[1.6cqh] py-[1.6cqh] [@container(min-width:560px)]:grid-cols-[1.15fr_1fr]"
+  >
+    <div class="min-w-0">
+      <p class="text-[clamp(0.95rem,2.4cqw,1.4rem)] font-semibold leading-tight">
+        <span class="tabular-nums">{order + 1}番</span> {batter.name}
+      </p>
+      <div class="mt-[clamp(0.4rem,1.6cqh,1rem)] grid gap-[clamp(0.3rem,1cqh,0.6rem)]">
+        {#each RESULTS as group (group.label)}
+          <div class="flex items-center gap-[clamp(3px,0.7cqw,6px)]" role="group" aria-label={group.label}>
+            <span class="w-[3.4em] shrink-0 text-[clamp(10px,1.05cqw,13px)] text-sub">{group.label}</span>
+            {#each group.items as item (item.id)}
+              <button
+                type="button"
+                aria-pressed={picked === item.id}
+                onclick={byHand(() => pick(item.id))}
+                class={cn(
+                  "min-w-0 flex-1 whitespace-nowrap border py-[clamp(0.45rem,1.5cqh,0.7rem)] text-[clamp(10.5px,1.2cqw,14.5px)] leading-none transition-colors duration-200",
+                  picked === item.id ? "border-accent bg-accent text-white" : "border-ink/20 hover:border-ink/60",
+                )}>{item.label}</button
               >
-            {:else}
-              <span class="text-ink/25">·</span>
-            {/if}
-          </span>
+            {/each}
+          </div>
         {/each}
-        <span></span>
-        {#each COLUMNS as key (key)}
-          <span
-            class={cn("flex h-[1.9em] items-center justify-center font-medium", key === "runs" ? "text-accent" : "text-ink")}
-            >{total[key]}</span
-          >
-        {/each}
-      {/each}
+      </div>
+      <button
+        type="button"
+        disabled={picked === null}
+        onclick={byHand(add)}
+        class="mt-[clamp(0.5rem,1.8cqh,1.1rem)] w-full bg-ink py-[clamp(0.6rem,1.8cqh,0.9rem)] text-[clamp(12px,1.35cqw,16px)] font-medium leading-none text-white transition-opacity duration-200 disabled:opacity-25"
+        >打席を追加</button
+      >
     </div>
-  </div>
 
-  <div class="relative my-[1.5cqh] min-h-0 flex-1">
-    <svg
-      viewBox="0 0 300 200"
-      class="h-full w-full cursor-crosshair overflow-visible"
-      onpointerdown={hit}
-      role="img"
-      aria-label="打球の分布図"
+    <!-- 打球の向き。打球が飛ばない結果（三振・四球・死球）のときは薄くして押せなくする -->
+    <div
+      class={cn(
+        "relative mx-auto aspect-[300/290] w-[min(62cqw,31cqh)] transition-opacity duration-300 [@container(min-width:560px)]:w-[min(100%,58cqh)]",
+        !fieldOpen && "opacity-40",
+      )}
+      role="group"
+      aria-label="打球の向き（任意）"
     >
-      <g fill="none" stroke="rgb(25 23 20 / 0.28)" stroke-width="1">
-        <path d="M150 188 L33.3 71.3 A165 165 0 0 1 266.7 71.3 Z" fill="rgb(25 23 20 / 0.03)" />
-        <path d="M82.8 120.8 A95 95 0 0 1 217.2 120.8" stroke-dasharray="2 4" />
-        <path d="M150 188 L193.8 144.2 L150 100.4 L106.2 144.2 Z" />
-      </g>
-      {#each BASES as [x, y] (`${x}-${y}`)}
-        <rect x={x - 3} y={y - 3} width="6" height="6" transform={`rotate(45 ${x} ${y})`} fill="rgb(25 23 20 / 0.75)" />
+      <svg viewBox={`0 0 ${FIELD.width} ${FIELD.height}`} class="absolute inset-0 h-full w-full" aria-hidden="true">
+        <path d={OUTFIELD_PATH} fill="rgb(25 23 20 / 0.03)" stroke="rgb(25 23 20 / 0.28)" />
+        <path d={INFIELD_PATH} fill="none" stroke="rgb(25 23 20 / 0.28)" />
+      </svg>
+      {#each DIRECTIONS as spot (spot.id)}
+        <button
+          type="button"
+          disabled={!fieldOpen}
+          aria-pressed={direction === spot.id}
+          aria-label={spot.name}
+          onclick={byHand(() => (direction = direction === spot.id ? null : spot.id))}
+          class={cn(
+            "absolute grid aspect-square w-[13.5%] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border text-[clamp(9px,1.25cqw,13px)] leading-none transition-colors duration-200",
+            direction === spot.id ? "border-accent bg-accent text-white" : "border-ink/30 bg-[var(--sheet)] enabled:hover:border-ink/80",
+          )}
+          style:left={`${(spot.x / FIELD.width) * 100}%`}
+          style:top={`${(spot.y / FIELD.height) * 100}%`}>{spot.short}</button
+        >
       {/each}
-
-      <!-- 試合ごとに並びが決まっているので、並び順で数える -->
-      {#each dots as dot, i (i)}
-        {#if step > dot.step}
-          <g>
-            <!-- 打球の線は、ホームから伸ばしてから薄くする -->
-            <line
-              x1={HOME.x}
-              y1={HOME.y}
-              x2={dot.x}
-              y2={dot.y}
-              stroke={dot.team === "home" ? "rgb(var(--accent))" : "rgb(25 23 20)"}
-              stroke-width="0.8"
-              pathLength="1"
-              stroke-dasharray="1 1"
-              use:play={(el) => {
-                fade(el, [{ strokeDashoffset: "1" }, { strokeDashoffset: "0" }], { duration: 0.45, ease: EASE.out });
-                fade(el, [{ opacity: 0.9 }, { opacity: 0.14 }], { duration: 1.6, delay: 0.4 });
-              }}
-            />
-            <circle
-              cx={dot.x}
-              cy={dot.y}
-              r="3.2"
-              fill={dot.team === "home" ? "rgb(var(--accent))" : "var(--sheet)"}
-              stroke={dot.team === "home" ? "rgb(var(--accent))" : "rgb(25 23 20 / 0.75)"}
-              stroke-width="1.2"
-              style={CENTER}
-              use:play={(el) => bounce(el, 0, 1, scale, { stiffness: 400, damping: 14, delay: 0.35 })}
-            />
-          </g>
-        {/if}
-      {/each}
-
-      {#each extra as dot (dot.key)}
-        <g>
-          <circle
-            cx={dot.x}
-            cy={dot.y}
-            r="4"
-            fill="none"
-            stroke="rgb(var(--accent))"
-            stroke-width="1"
-            style={CENTER}
-            use:play={(el) => {
-              fade(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 1.1, ease: EASE.out });
-              move(el, [scale(0.5), scale(5)], { duration: 1.1, ease: EASE.out });
-            }}
-          />
-          <circle
-            cx={dot.x}
-            cy={dot.y}
-            r="3.6"
-            fill="rgb(var(--accent))"
-            style={CENTER}
-            use:play={(el) => bounce(el, 0, 1, scale, { stiffness: 400, damping: 12 })}
-          />
-        </g>
-      {/each}
-    </svg>
-    <div class="pointer-events-none absolute left-0 top-0 flex flex-col gap-2 text-[clamp(10.5px,1.05cqw,13px)] text-sub">
-      <span class="flex items-center gap-2">
-        <span class="h-1.5 w-1.5 rounded-full bg-accent"></span>
-        Home
-      </span>
-      <span class="flex items-center gap-2">
-        <span class="h-1.5 w-1.5 rounded-full border border-ink/75"></span>
-        Away
-      </span>
     </div>
   </div>
 </DemoFrame>

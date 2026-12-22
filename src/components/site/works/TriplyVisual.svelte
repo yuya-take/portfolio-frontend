@@ -103,14 +103,20 @@
   import { toggle } from "./motion.svelte";
   import { cn } from "./shared";
 
-  let { active }: { active: boolean } = $props();
+  // 画面に見えているか（DemoFrame が決める）
+  let active = $state(false);
+  // 一度画面に入ったら、行は出したままにする
+  let shown = $state(false);
+  $effect(() => {
+    if (active) shown = true;
+  });
 
   let view = $state<View>("タイムライン");
   let filter = $state<Filter>("すべて");
 
   /** 見方や絞り込みを切り替えたときと、画面に入ったときに、行を順に出す */
   const row = (index: number) => ({
-    on: active,
+    on: shown,
     off: { opacity: 0, transform: "translateY(8px)" },
     at: { opacity: 1, transform: "translateY(0px)" },
     duration: 0.5,
@@ -118,7 +124,7 @@
   });
 
   const bar = (delay: number) => ({
-    on: active,
+    on: shown,
     off: { transform: "scaleX(0)" },
     at: { transform: "scaleX(1)" },
     duration: 0.9,
@@ -141,7 +147,7 @@
   <Segmented label="見方" options={VIEWS} value={view} onChange={(value) => (view = value)} />
 {/snippet}
 
-<DemoFrame title="Triply" {control} hint="日記と支出を、1 本のタイムラインに">
+<DemoFrame title="Triply" bind:active {control} hint="日記と支出を、1 本のタイムラインに">
   <div class="mt-[clamp(0.6rem,2.6cqh,1.4rem)] text-[clamp(11.5px,2.05cqw,16px)] leading-[1.5]">
     <p class="flex flex-wrap items-baseline justify-between gap-x-4">
       <span class="font-medium"
@@ -182,8 +188,8 @@
           {#key filter}
             <div>
               {#each DAYS[filter] as day (day.date)}
-                <section class="mt-[clamp(0.35rem,1.4cqh,0.8rem)]">
-                  <h4 class={cn("tabular-nums text-[0.82em] font-medium", MUTED)}>{dayLabel(day.date)}</h4>
+                <section class="mt-[clamp(0.35rem,1.4cqh,0.8rem)]" aria-label={dayLabel(day.date)}>
+                  <p class={cn("tabular-nums text-[0.82em] font-medium", MUTED)}>{dayLabel(day.date)}</p>
                   <ul>
                     {#each day.records as { record, index } (record.at)}
                       <li

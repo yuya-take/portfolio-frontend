@@ -1,0 +1,32 @@
+---
+share: screens/triply/trip.webp
+screens:
+  - src: ./screens/triply/trip.webp
+    alt: 京都の旅行の画面。予算、支出、残りの下に「今日あと 9,085 円」と出ている
+    caption: 旅行の画面。今日あといくら使えるか
+  - src: ./screens/triply/timeline.webp
+    alt: タイムライン。食事や宿泊の支出と、日記が日付ごとに並ぶ
+    caption: 日記と支出が、1 本に並ぶ
+  - src: ./screens/triply/budget.webp
+    alt: 予算の画面。全体の66パーセントを使ったことと、宿泊や食事などカテゴリごとの使った額が出ている
+    caption: カテゴリごとの予算
+  - src: ./screens/triply/plan.webp
+    alt: 予定の画面。行きたいところが日ごとに並び、行った場所に印が付いている
+    caption: 行きたいところを、日ごとに
+screensNote: 画面の中の旅行は見本です。
+---
+
+import Demo from "@/components/site/works/TriplyVisual.svelte";
+import Today from "@/components/site/works/figures/TriplyToday.svelte";
+
+<Demo client:visible />
+
+## 今日あといくら使えるか
+
+旅行中は、今日あといくら使えるかを画面に出します。使いすぎると、次の日からの目安が下がります。
+
+<Today client:visible />
+
+## 行きたいところを日ごとに並べる
+
+行く前に、行きたいところを日ごとに並べておけます。行ったところには印を付けます。

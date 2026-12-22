@@ -1,0 +1,33 @@
+---
+share: screens/dew/today.webp
+screens:
+  - src: ./screens/dew/today.webp
+    alt: 今日の画面。遅れている株と、今日水をやる株が並び、それぞれに「水をあげた」のボタンがある
+    caption: 今日。水をやる株だけが並ぶ
+  - src: ./screens/dew/plant.webp
+    alt: ローズマリーの画面。水やりの間隔は8日ごと、季節の補正で今は9日ごととある。下に水やりの記録が続く
+    caption: 株ごとの間隔と、これまでの記録
+  - src: ./screens/dew/garden.webp
+    alt: 庭の画面。夕焼けの庭に、育てている鉢が並んでいる
+    caption: 庭。育てている株が鉢で並ぶ
+  - src: ./screens/dew/species.webp
+    alt: 図鑑のバジルの画面。特徴と育て方、種まきと植え付けと収穫の時期がある
+    caption: 図鑑。地域ごとの植え時も載せている
+screensNote: 株の名前と記録は見本です。
+---
+
+import Demo from "@/components/site/works/DewVisual.svelte";
+
+<Demo client:visible />
+
+## 水をあげたら記録する
+
+「水をあげた」を押して、土の様子を「カラカラだった」「ちょうど乾いてた」「まだ湿ってた」から選びます。答えなくても記録は残ります。
+
+## 間隔は株ごとに変わる
+
+はじめは図鑑の目安を使い、答えに合わせて、その株の間隔を短くしたり長くしたりします。次の水やりの日は通知で知らせます。
+
+## 季節でも変わる
+
+同じ株でも、夏は間隔が短く、冬は長くなります。室内に置いた株は、変わり方を小さくしています。

@@ -1,0 +1,36 @@
+---
+share: screens/insaporire/compare.webp
+screens:
+  - src: ./screens/insaporire/list.webp
+    alt: レシピの一覧。カンパーニュ v4、チキンカレー v2 などが、最後の気づきと一緒に並ぶ
+    caption: 一覧。いちばん新しい気づきが見える
+  - src: ./screens/insaporire/detail.webp
+    alt: カンパーニュ v4 の画面。水を70%から75%に変えたことなど、前回からの違いが上に出ている
+    caption: 前回から変えた材料は、自動で出る
+  - src: ./screens/insaporire/compare.webp
+    alt: バージョン比較の画面。v3 と v4 の材料と手順が左右に並び、変わった所に色が付いている
+    caption: 2 つを並べて比べる
+  - src: ./screens/insaporire/scale.webp
+    alt: 分量スケールの画面。基準の強力粉の分量を変えると、ほかの材料も換算される
+    caption: 基準の材料を変えて、分量を換算する
+screensNote: 画面の中のレシピは見本です。
+---
+
+import Demo from "@/components/site/works/InsaporireVisual.svelte";
+import Steps from "@/components/site/works/figures/InsaporireSteps.svelte";
+
+<Demo client:visible />
+
+## 変えたところに色が付く
+
+2 つのバージョンを並べると、変えた材料と手順に色が付きます。
+
+<Steps client:visible />
+
+## 分量をまとめて変えられる
+
+基準の材料の分量を変えると、比率を保ったまま、ほかの材料の分量も変わります。
+
+## 書きかけは残る
+
+入力の途中でアプリを閉じても、続きから書けます。レシピは端末の中に保存し、ファイルに書き出すこともできます。

@@ -12,13 +12,29 @@ interface Props {
   noindex?: boolean;
   /** 案件のページなら、共有したときの画像をその案件のもの（/og/<slug>.png）にする */
   project?: ProjectSlug;
+  /** 共有したときに出る題と説明も、このページのものにする（詳しいページ）。省くとサイト全体のもの */
+  shareAsPage?: boolean;
+  /** 検索エンジンに渡す、このページが何についてのものか（schema.org の JSON-LD） */
+  jsonLd?: Record<string, unknown>;
 }
 
-// 共有したときに出る題と説明は、どのページでもサイト全体のものにする（画像だけ案件ごとに替える）
 const SITE_TITLE = "Yuya Takemasa | Full Stack Developer";
 const SITE_DESCRIPTION = "Yuya Takemasa のポートフォリオ。野球、メモ、水やり、料理、旅の iOS アプリを作っています。";
 
-const { title = SITE_TITLE, description = SITE_DESCRIPTION, themeColor, noindex = false, project } = Astro.props;
+const {
+  title = SITE_TITLE,
+  description = SITE_DESCRIPTION,
+  themeColor,
+  noindex = false,
+  project,
+  shareAsPage = false,
+  jsonLd,
+} = Astro.props;
+const shareTitle = shareAsPage ? title : SITE_TITLE;
+const shareDescription = shareAsPage ? description : SITE_DESCRIPTION;
+// ビルドでは /works/dew.html のように書き出すので、公開する URL（拡張子なし）に直す
+const url = new URL(Astro.url.pathname.replace(/(\/index)?\.html$/, "").replace(/(.)\/$/, "$1") || "/", Astro.site)
+  .href;
 const ogImage = new URL(project ? `/og/${project}.png` : "/opengraph-image.png", Astro.site).href;
 const projectName = projects.find((p) => p.slug === project)?.name;
 const ogImageAlt = projectName ? `${projectName} | ${SITE_TITLE}` : SITE_TITLE;
@@ -30,12 +46,25 @@ const ogImageAlt = projectName ? `${projectName} | ${SITE_TITLE}` : SITE_TITLE;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     {noindex && <meta name="robots" content="noindex" />}
+    {/* 前のページからなめらかに替わる。外の CSS に書くと、最初の描画に間に合わず効かないことがあるので、ここに直接書く */}
+    <style is:inline>
+      @view-transition {
+        navigation: auto;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        @view-transition {
+          navigation: none;
+        }
+      }
+    </style>
     <slot name="head" />
     {themeColor && <meta name="theme-color" content={themeColor} />}
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta property="og:title" content={SITE_TITLE} />
-    <meta property="og:description" content={SITE_DESCRIPTION} />
+    {!noindex && <link rel="canonical" href={url} />}
+    <meta property="og:title" content={shareTitle} />
+    <meta property="og:description" content={shareDescription} />
+    {!noindex && <meta property="og:url" content={url} />}
     <meta property="og:locale" content="ja_JP" />
     <meta property="og:image:alt" content={ogImageAlt} />
     <meta property="og:image:type" content="image/png" />
@@ -44,8 +73,8 @@ const ogImageAlt = projectName ? `${projectName} | ${SITE_TITLE}` : SITE_TITLE;
     <meta property="og:image:height" content="630" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={SITE_TITLE} />
-    <meta name="twitter:description" content={SITE_DESCRIPTION} />
+    <meta name="twitter:title" content={shareTitle} />
+    <meta name="twitter:description" content={shareDescription} />
     <meta name="twitter:image:alt" content={ogImageAlt} />
     <meta name="twitter:image:type" content="image/png" />
     <meta name="twitter:image" content={ogImage} />
@@ -54,6 +83,7 @@ const ogImageAlt = projectName ? `${projectName} | ${SITE_TITLE}` : SITE_TITLE;
     <link rel="icon" href="/favicon.ico" type="image/x-icon" sizes="16x16" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-icon.png" type="image/png" sizes="180x180" />
+    {jsonLd && <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd).replaceAll("<", "\\u003c")} />}
   </head>
   <body>
     <slot />
