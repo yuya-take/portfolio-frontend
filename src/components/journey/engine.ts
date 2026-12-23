@@ -1,4 +1,5 @@
 import { type Rgb, SKIES, type SkyName, rgba, skyAt } from "./palette";
+import { createPush } from "./push";
 import { FINE, LIGHT } from "./world/bake";
 import type { Built } from "./world/build";
 import { type Eye, type Pose, eyeAt, hidden, project, spotAt, toWorld } from "./world/camera";
@@ -30,7 +31,8 @@ import { type Supply, createSupply } from "./world/supply";
  * 画面（Journey.svelte）が並べた要素を探して、次のことだけを行う。
  * - 星と島を描く（world/）。その上に印と引き出し線を重ねる（2D キャンバス）
  * - 入口 → 上昇 → 上空 → 降下 の切り替えと、スクロール位置に合わせた島から島への移動
- * - 上空の欄の出し入れ（透明度と位置を CSS 変数で渡す）と、止まる場所までの送り
+ * - 上空の欄の出し入れ（透明度と位置を CSS 変数で渡す）
+ * - 1 回の操作（ホイール、トラックパッド、キー）で 1 つずつ進める。指で動かしたときは、CSS の吸着（scroll-snap）に任せる
  *
  * 文章や色の出し分けには触れない。
  */
@@ -62,8 +64,6 @@ export type Journey = {
   destroy(): void;
 };
 
-/** これだけ進めたら（止まる場所 1 つぶん = 1）、次の場所まで送る。マウスのホイール 1 目盛りが 0.13 ほど */
-const NUDGE = 0.08;
 const SEEN_KEY = "journey-seen";
 /** 何も操作されないまま、これだけたったら（ミリ秒）、波や揺れをゆっくり止めて描くのをやめる */
 const IDLE_AFTER = 45_000;
@@ -134,7 +134,9 @@ export function createJourney(
     dy: 0,
     on: false,
     p: -1,
+    show: 0, // 出してよい度合い
   }));
+  const lastSnap = root.querySelector<HTMLElement>("[data-snap]:last-of-type");
   const railButtons = Array.from(root.querySelectorAll<HTMLElement>("[data-rail]"));
 
   // キャンバスに書く文字は、CSS で決めた書体に合わせる
@@ -179,9 +181,10 @@ export function createJourney(
     mode: "gate" as "gate" | "up" | "orbit" | "down",
     u: 0, // 0 = 入口、1 = 上空
     t0: 0,
-    s: 0, // スクロール位置（0〜LAST）
-    sS: 0, // なめらかに追いかける値と、その速さ
+    s: 0, // スクロール位置（0〜LAST）。絵の向かう先
+    sS: 0, // 絵の位置と、その速さ。s をなめらかに追いかける
     v: 0,
+    left: 0, // 絵が最後に落ち着いた場所
     high: 0, // 遠くまで飛ぶあいだ、高く上がっている度合い
     clock: 3, // 波、揺れ、飛行機の時刻。操作が無ければ止まる
     pace: 1, // clock の進む速さ
@@ -535,11 +538,15 @@ export function createJourney(
     focusTo = b && !b.on ? index : -1;
     if (b?.on) b.el.focus({ preventScroll: true });
   }
-  function updateBlocks(s: number, show = 1) {
+  function updateBlocks(s: number, dt = 1) {
+    // 出すのは、出てきた場所と向かう先の欄だけ。遠くまで飛ぶときに、途中の欄をちらつかせない
+    const goal = Math.round(state.s);
+    const fade = reduced ? 1 : 1 - Math.exp(-dt * 12);
     blocks.forEach((b, i) => {
-      // 遠くまで飛ぶときは、途中の欄を出さない（スクロールは先に着いているので、そこから離れた欄は隠す）
-      const wanted = 1 - sstep(0.5, 0.9, Math.abs(state.s - i));
-      const o = Math.round(sstep(0, 1, 1 - Math.abs(s - i) * 2.05) * show * wanted * 1000) / 1000;
+      const show = i === goal || i === state.left ? 1 : 0;
+      b.show = Math.abs(show - b.show) < 0.01 ? show : lerp(b.show, show, fade);
+      if (b.show !== show) dirty = true;
+      const o = Math.round(sstep(0, 1, 1.1 - Math.abs(s - i) * 2.2) * b.show * 1000) / 1000;
       const dy = Math.round((i - s) * 44 * 10) / 10;
       if (o !== b.o) {
         b.o = o;
@@ -579,11 +586,18 @@ export function createJourney(
   }
 
   /* ---------- 画面の大きさ ---------- */
-  let pageHeight = 0;
+  let span = 0; // 最初の場所から最後の場所までの、スクロールの長さ
   let rest = 0; // 最後に止まった場所
+  let snaps = false; // CSS の吸着が効いているか
+  const measure = () => {
+    span = lastSnap && root.dataset.track ? lastSnap.getBoundingClientRect().top + scrollY : 0;
+    snaps = getComputedStyle(doc).scrollSnapType.startsWith("y");
+  };
+  /** 行き先を決めて飛んだ直後は、そこだけを見る。指で動かした直後は、吸着の動きが残っていて位置が揺れる */
+  const fixed = { stop: 0, until: 0 };
+  const scrolled = () => (span > 4 ? clamp(scrollY / span, 0, 1) * LAST : 0);
   function readScroll() {
-    const max = doc.scrollHeight - innerHeight;
-    state.s = max > 4 ? clamp(scrollY / max, 0, 1) * LAST : 0;
+    state.s = performance.now() < fixed.until ? fixed.stop : scrolled();
     dirty = true;
   }
   function resize() {
@@ -599,53 +613,61 @@ export function createJourney(
     ovc.width = Math.max(1, Math.round(W * base));
     ovc.height = Math.max(1, Math.round(H * base));
     world?.resize(glc.width, glc.height);
-    // 窓の大きさを変えるとページの長さも変わり、同じスクロール量でも違う場所になる。いた場所に合わせ直す。
-    // スマートフォンで上下の帯が出入りしただけなら長さは変わらないので、何もしない
-    const relaid = doc.scrollHeight !== pageHeight;
-    pageHeight = doc.scrollHeight;
-    if (relaid && state.mode === "orbit") scrollToStop(rest, "instant");
+    // 窓の大きさを変えると止まる場所の間隔も変わり、同じスクロール量でも違う場所になる。いた場所に合わせ直す。
+    // スマートフォンで上下の帯が出入りしただけなら間隔は変わらないので、何もしない
+    const before = span;
+    measure();
+    const relaid = Math.abs(span - before) > 1 && state.mode === "orbit";
+    if (relaid) scrollToStop(rest);
     readScroll();
-    if (relaid && state.mode === "orbit") state.sS = state.s;
+    if (relaid) state.sS = state.s;
   }
-  const scrollToStop = (index: number, behavior: ScrollBehavior) => {
-    const max = doc.scrollHeight - innerHeight;
-    scrollTo({ top: (max * clamp(index, 0, LAST)) / LAST, behavior });
+  const scrollToStop = (index: number, behavior: ScrollBehavior = "instant") => {
+    scrollTo({ top: (span * clamp(index, 0, LAST)) / LAST, behavior });
   };
 
-  /* ---------- 止まる場所まで送る。間で止まると、読めるものが何も出ていないため ---------- */
-  let aim = 0; // 送っている先
-  let byKey = false; // キーボードで動かしているか
-  let touching = false;
-  let settleTimer = 0;
-  function travel(index: number) {
+  /* ---------- 止まる場所へ移る ---------- */
+  /**
+   * 指で動かして離したあとの見張り。はじけば吸着が次の場所へ送るが、指を止めてから離すと、近いほう（たいてい元の場所）へ戻される。
+   * 戻りはじめたら、動かしていた向きへ進める。stop は指を置いたときに居た場所、most はいちばん進んだところまでの量、
+   * far は離したあとに進んだ量（どちらも、下へ進むと正）
+   */
+  const pull = { on: false, stop: 0, most: 0, far: 0 };
+  /** 指定の場所へ飛ぶ。スクロール位置は先に移してしまい、絵が追いかける */
+  function travel(index: number, byKey = false) {
     wake();
-    aim = clamp(index, 0, LAST);
-    scrollToStop(aim, reduced ? "instant" : "smooth");
-    // すでにその場所にいるとスクロールは起きないので、自分で締める
-    if (Math.abs(state.s - aim) < 0.004) settle();
-  }
-  function settle() {
-    if (state.mode !== "orbit" || touching || document.querySelector("dialog[open]")) return;
+    const to = clamp(index, 0, LAST);
+    scrollToStop(to);
+    Object.assign(fixed, { stop: to, until: performance.now() + 1000 });
+    pull.on = false;
     readScroll();
-    const { s } = state;
-    const moved = s - rest;
-    let to = rest;
-    if (Math.abs(moved) > NUDGE) {
-      // 進んでいた向きの、次の場所。通り過ぎたばかりなら、その場所に戻す
-      const dir = Math.sign(moved);
-      const passed = dir > 0 ? Math.floor(s) : Math.ceil(s);
-      to = clamp(Math.abs(s - passed) > NUDGE ? passed + dir : passed, 0, LAST);
-    }
-    aim = to;
-    if (Math.abs(s - to) > 0.004) {
-      scrollToStop(to, reduced ? "instant" : "smooth");
-      if (!reduced) return;
-    }
-    rest = to;
-    onStop(to);
+    stopped(to);
+    settleSoon(700);
     // 欄が入れ替わると、前の欄にあったフォーカスが失われる。キーボードの人には、着いた欄から続けてもらう
     if (byKey) focusOn(to);
-    byKey = false;
+  }
+  function stopped(index: number) {
+    if (index !== rest) onStop(index);
+    rest = index;
+  }
+  // 指やスクロールバーで動かしたあと。吸着で止まる場所へ送られるので、どこに着いたかを見る
+  let touching = false;
+  let settleTimer = 0;
+  function settle() {
+    if (state.mode !== "orbit" || touching || document.querySelector("dialog[open]")) return;
+    pull.on = false;
+    if (fixed.until) {
+      const wait = fixed.until - performance.now();
+      if (wait > 0) return settleSoon(wait + 20);
+      // 残った動きで行き先からずれて止まっていたら、合わせ直す
+      fixed.until = 0;
+      if (Math.abs(scrolled() - fixed.stop) > 0.002) scrollToStop(fixed.stop);
+    }
+    readScroll();
+    const to = Math.round(state.s);
+    if (Math.abs(state.s - to) < 0.03) stopped(to);
+    // 吸着が効かないブラウザでは、近い場所まで送る。効いているときに送ると、吸着とぶつかって揺れる
+    else if (!snaps) scrollToStop(to, reduced ? "instant" : "smooth");
   }
   const settleSoon = (wait: number) => {
     clearTimeout(settleTimer);
@@ -667,8 +689,8 @@ export function createJourney(
   function arrive() {
     root.dataset.ui = "orbit";
     root.dataset.track = "on";
+    measure();
     rest = 0;
-    aim = 0;
     // 欄が見えるようになるのは次の描画からなので、少し待ってからフォーカスを移す
     window.setTimeout(() => focusOn(0), 50);
   }
@@ -680,13 +702,16 @@ export function createJourney(
     state.t0 = performance.now();
     root.dataset.ui = "flight";
     delete root.dataset.track;
+    measure();
     scrollTo({ top: 0, behavior: "instant" });
+    fixed.until = 0;
     state.s = 0;
     dirty = true;
     onStop(null);
   }
   function landed() {
     state.sS = 0;
+    state.left = 0;
     state.v = 0;
     state.high = 0;
     from = null;
@@ -701,12 +726,15 @@ export function createJourney(
     root.dataset.ui = "orbit";
     root.dataset.track = "on";
     // スクロールできる長さは、上の属性が効いてから伸びる。伸びたあとの長さで位置を決める
-    scrollToStop(index, "instant");
+    measure();
+    scrollToStop(index);
+    fixed.until = 0;
+    pull.on = false;
     readScroll();
     state.sS = state.s;
     state.v = 0;
     rest = clamp(index, 0, LAST);
-    aim = rest;
+    state.left = rest;
     plane.fresh = true;
     dirty = true;
     ask();
@@ -791,16 +819,17 @@ export function createJourney(
       const ease = 1 - Math.exp(-dt * 4);
       ptr.x += (ptr.tx - ptr.x) * ease;
       ptr.y += (ptr.ty - ptr.y) * ease;
-      // スクロール位置を追いかける。近くの島へは落ち着いて、遠くの島へは速く
+      // スクロール位置を追いかける。隣の島へは 1 秒ほどで着き、遠い島へはゆっくり加速してから速く飛ぶ
       const gap = state.s - state.sS;
-      const top = 0.76 + 0.7 * state.high + 3 * Math.max(0, Math.abs(gap) - 0.95) ** 0.7;
-      state.v += (clamp(gap * 4.2, -top, top) - state.v) * (1 - Math.exp(-dt * 15));
+      const far = Math.max(0, Math.abs(gap) - 1);
+      const top = 1.25 + 3 * far ** 0.7;
+      state.v += (clamp(gap * 6, -top, top) - state.v) * (1 - Math.exp((-dt * 14) / (1 + far)));
       state.sS = clamp(state.sS + state.v * dt, 0, LAST);
       if (Math.abs(gap) < 0.0006 && Math.abs(state.v) < 0.004) {
         state.sS = state.s;
         state.v = 0;
       }
-      const highTo = clamp((Math.abs(state.v) - 1.15) / 1.4, 0, 1);
+      const highTo = clamp((Math.abs(state.v) - 1.5) / 1.4, 0, 1);
       state.high += (highTo - state.high) * (1 - Math.exp(-dt * (highTo > state.high ? 5 : 2.4)));
       if (state.high < 0.001 && !highTo) state.high = 0;
       // つかんで回したぶん。放すと勢いのぶんだけ回って止まり、島を離れると元の向きに戻る
@@ -827,6 +856,7 @@ export function createJourney(
       const stop = Math.round(state.sS);
       const isle = isleAt(stop);
       const settled = Math.abs(state.sS - stop) < 0.1 && Math.abs(state.s - state.sS) < 0.15;
+      if (settled) state.left = stop;
       if (settled && isle.stop.isle && !seen.has(isle.stop.isle.code)) {
         seen.add(isle.stop.isle.code);
         publishSeen();
@@ -853,7 +883,7 @@ export function createJourney(
 
     const here = stand();
     const k = state.mode === "orbit" ? 1 : sstep(0.55, 0.95, state.u);
-    if (state.mode !== "down") updateBlocks(state.sS, 1 - clamp((Math.abs(state.v) - 1.5) / 1.5, 0, 1));
+    if (state.mode !== "down") updateBlocks(state.sS, dt);
     const spot = spotAt(here.alpha, here.x);
     eye = eyeAt(spot, here.pose);
     if (world) {
@@ -899,6 +929,7 @@ export function createJourney(
   const { signal } = listeners;
   const passive = { passive: true, signal } as const;
   const sheetOpen = () => document.querySelector("dialog[open]") !== null;
+  const zoomed = () => (visualViewport?.scale ?? 1) > 1.01;
 
   // 矢印・PageUp / PageDown・スペースは 1 つずつ、Home / End は端まで動かす
   const STEPS: Record<string, number> = {
@@ -920,8 +951,9 @@ export function createJourney(
       const step = e.key === " " && !onControl ? (e.shiftKey ? -1 : 1) : STEPS[e.key];
       if (!step) return;
       e.preventDefault();
-      byKey = true;
-      travel(aim + step);
+      // 押しっぱなしのときは、着くのを待ってから次へ進む
+      if (e.repeat && Math.abs(state.s - state.sS) > 0.2) return;
+      travel(Math.round(state.s) + step, true);
     },
     { signal },
   );
@@ -936,13 +968,22 @@ export function createJourney(
     },
     { signal },
   );
+  // ホイールとトラックパッドは、1 回の操作で 1 つ進める（push.ts）
+  const push = createPush();
   addEventListener(
     "wheel",
     (e) => {
       wake();
-      if (state.mode === "gate" && e.deltaY > 6 && !sheetOpen()) enter();
+      // 拡大の操作、横への動き、上に重ねた紙の中では、ブラウザに任せる。ブラウザがもう動かしはじめていて、止められないときも同じ
+      if (e.ctrlKey || !e.cancelable || zoomed() || sheetOpen() || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      const unit = [1, 16, innerHeight][e.deltaMode] ?? 1;
+      const step = push(e.timeStamp, e.deltaY * unit);
+      if (step > 0 && state.mode === "gate") enter();
+      // 着く直前（欄が出たところ）からは、次へ進める
+      else if (step && root.dataset.track) travel(Math.round(state.s) + step);
     },
-    passive,
+    { passive: false, signal },
   );
   let touchY: number | null = null;
   addEventListener(
@@ -950,16 +991,25 @@ export function createJourney(
     (e) => {
       wake();
       touchY = e.touches[0]?.clientY ?? null;
+      if (!touching) Object.assign(pull, { stop: Math.round(state.s), most: 0 });
+      pull.on = false;
       touching = true;
+      fixed.until = 0;
     },
     passive,
   );
   for (const type of ["touchend", "touchcancel"] as const) {
     addEventListener(
       type,
-      () => {
-        touching = false;
+      (e) => {
+        touching = e.touches.length > 0;
+        if (touching) return;
         settleSoon(180);
+        if (type === "touchcancel" || !root.dataset.track || zoomed()) return;
+        readScroll();
+        pull.far = state.s - pull.stop;
+        // 触れただけのときと、進めてから自分で戻したときは、そのまま戻す
+        pull.on = Math.abs(pull.far) > 0.07 && Math.abs(pull.most - pull.far) < 0.05;
       },
       passive,
     );
@@ -972,8 +1022,8 @@ export function createJourney(
     },
     passive,
   );
-  // スクロールが終わったら、止まる場所まで送る。scrollend が無いブラウザでは、動きが途切れたことで判断する。
-  // なめらかなスクロールを切った Firefox では、scrollend が届かないことがある。そのときも、少し長く待ってから送る
+  // スクロールが終わったら、着いた場所を確かめる。scrollend が無いブラウザでは、動きが途切れたことで判断する。
+  // なめらかなスクロールを切った Firefox では、scrollend が届かないことがある。そのときも、少し長く待ってから見る
   const hasScrollEnd = "onscrollend" in window;
   addEventListener(
     "scroll",
@@ -981,6 +1031,16 @@ export function createJourney(
       wake();
       readScroll();
       settleSoon(hasScrollEnd ? 700 : 180);
+      const far = state.s - pull.stop;
+      if (touching) {
+        if (far * pull.most <= 0 || Math.abs(far) > Math.abs(pull.most)) pull.most = far;
+      } else if (pull.on) {
+        const way = Math.sign(pull.far);
+        if (far * way < pull.far * way - 0.01) travel(pull.stop + way);
+        else pull.far = far;
+        // 半分を越えたら、吸着が次の場所へ送る
+        if (far * way > 0.6) pull.on = false;
+      }
     },
     passive,
   );
@@ -1067,7 +1127,7 @@ export function createJourney(
     enter,
     leave,
     skipTo,
-    goTo: travel,
+    goTo: (index) => travel(index),
     setSky(name) {
       wake();
       sun.to = name === "day" ? 1 : 0;

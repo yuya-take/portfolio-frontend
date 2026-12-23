@@ -858,12 +858,27 @@
   outline-offset: 2px;
 }
 
-/* スクロールの長さ。上空に着いてから伸ばす（止まる場所 1 つぶんが、およそ画面 1 枚） */
+/* スクロールの長さ。上空に着いてから伸ばす。止まる場所の間は、指の 1 回の動きでは越えられない長さにする */
 .journey .track {
+  position: relative;
   height: 0;
+  overflow: clip;
 }
 .journey[data-track="on"] .track {
-  height: calc(var(--stops, 9) * 100vh - 5vh);
+  height: calc(var(--stops, 9) * 75vh + 100vh);
+}
+/* 指やスクロールバーで動かしたときは、止まる場所に吸い付かせる。強くはじいても 1 つずつ進む */
+.journey .track i {
+  position: absolute;
+  top: calc(var(--i) * 75vh);
+  left: 0;
+  width: 1px;
+  height: 1px;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+:global(html):has(.journey[data-track="on"]) {
+  scroll-snap-type: y mandatory;
 }
 
 /* ---------- 重ねて開く紙：案件のデモと、お問い合わせフォーム ---------- */
