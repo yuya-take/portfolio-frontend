@@ -286,8 +286,8 @@
     </nav>
   </main>
 
-  <!-- スクロールの長さだけを持つ、空の要素 -->
-  <div class={s.track} aria-hidden="true"></div>
+  <!-- スクロールの長さと、止まる場所の印だけを持つ、空の要素 -->
+  <div class={s.track} aria-hidden="true">{#each stops as stop, i (`${i}-${stop.label}`)}<i data-snap style="--i: {i}"></i>{/each}</div>
 
   {#if sheet?.kind === "demo"}
     {@const project = sheet.project}
