@@ -2,10 +2,11 @@ import type { PlaceData } from ".";
 import { C, COOL, WARM, hex } from "../colors";
 import { Island, aim } from "../kit";
 import { type Vec2, type Vec3, mix3, noise, sstep } from "../math";
+import type { Mesh } from "../mesh";
 
 /**
- * コンテナの港（yuya-claude-code）。コンテナの数は、配っている pack の数と同じ。
- * 要るものだけを船に積む：3 つは船の上、1 つはクレーンに吊られ、残りは岸に並ぶ。data.values[0] がその数
+ * コンテナの港（yuya-claude-code）。コンテナの数は、配っている pack の数と同じ。data.values[0] がその数。
+ * 要るものだけを船に積む：2 つはクレーンが積み降ろししている最中で、2 つは船の上、残りは岸に並ぶ
  */
 export function port(accent: Vec3, res: number, data: PlaceData) {
   const isle = new Island(
@@ -62,6 +63,11 @@ export function port(accent: Vec3, res: number, data: PlaceData) {
     hex("#d9b04a"),
     0.1,
   );
+  // 岸壁の上の光。車や人がこれを借りる（scenes/port.ts）
+  isle.deck(
+    "apron",
+    Array.from({ length: 29 }, (_, i): Vec3 => [-0.14 + i * 0.01, edge + 0.018, Z]),
+  );
   for (const y of [edge + 0.0065, edge + 0.0295])
     m.strip(
       [
@@ -73,10 +79,9 @@ export function port(accent: Vec3, res: number, data: PlaceData) {
       C.steel,
     );
 
-  /** コンテナ。波板の筋と、とびら */
-  const box = (x: number, y: number, z: number, rot: number, col: Vec3) => {
+  /** コンテナ。波板の筋と、四隅の金具 */
+  const container = (m: Mesh, col: Vec3) => {
     const [l, w, h] = [0.0165, 0.0062, 0.0128];
-    m.push(x, y, z, rot);
     m.box(-l, l, -w, w, 0.0002, h, col, { seg: 4, segY: 2, segZ: 2, bottom: true, top: mix3(col, C.white, 0.12) });
     const rib = mix3(col, C.dark, 0.35);
     for (let i = 0; i < 13; i++) {
@@ -86,6 +91,10 @@ export function port(accent: Vec3, res: number, data: PlaceData) {
     for (const a of [-1, 1])
       for (const b of [-1, 1])
         m.box(a * l - 0.0005, a * l + 0.0005, b * w - 0.0005, b * w + 0.0005, 0, h + 0.0003, mix3(col, C.white, 0.3));
+  };
+  const box = (x: number, y: number, z: number, rot: number, col: Vec3) => {
+    m.push(x, y, z, rot);
+    container(m, col);
     m.pop();
   };
   const tints = [
@@ -101,7 +110,7 @@ export function port(accent: Vec3, res: number, data: PlaceData) {
 
   // 船。船首が右
   const sy = edge - 0.0185;
-  m.push(-0.012, sy, 0);
+  m.push(-0.035, sy, 0);
   const half = 0.0135;
   const plan = (k: number): Vec2[] => [
     [-0.088, -half * 0.86 * k],
@@ -171,28 +180,25 @@ export function port(accent: Vec3, res: number, data: PlaceData) {
     for (const s of [-1, 1])
       m.box(u - 0.0183, u - 0.0177, s * 0.0105 - 0.0003, s * 0.0105 + 0.0003, 0.0122, 0.0185, C.steel);
   m.pop();
+  // 積み降ろし中の 2 つは、scenes/port.ts で動かす
+  const moving = Math.min(2, count);
+  for (let i = 0; i < moving; i++) isle.model(`box${i}`, 14, (m) => container(m, tints[i * 3]));
   // 船に積んだもの、岸に並んだもの
-  const aboard = Math.min(3, Math.max(count - 2, 0));
-  const slots: Vec2[] = [
-    [-0.045, 0.0122],
-    [-0.0065, 0.0122],
-    [-0.045, 0.0254],
-  ];
-  slots.slice(0, aboard).forEach(([x, z], i) => box(x, sy, z, 0, tints[i]));
-  const ashore = Math.max(count - aboard - 1, 0);
-  for (let i = 0; i < ashore; i++) {
-    const row = Math.floor(i / 4);
+  const aboard = Math.min(2, count - moving);
+  for (let i = 0; i < aboard; i++) box(-0.0235, sy, 0.0122 + i * 0.0132, 0, tints[1 + i]);
+  for (let i = 0; i < count - moving - aboard; i++) {
+    const row = i % 3;
     box(
-      -0.128 + (i % 4) * 0.0385 + row * 0.012,
-      -0.03 - row * 0.018,
-      Z + 0.0002,
+      -0.112 + row * 0.0385 + (i > 2 ? 0.006 : 0),
+      -0.0285,
+      Z + 0.0002 + Math.floor(i / 3) * 0.0132,
       0,
-      tints[(aboard + 1 + i) % tints.length],
+      tints[(4 + i) % tints.length],
     );
   }
 
   // 岸壁のクレーン
-  const crane = (x: number, reach: number) => {
+  const crane = (x: number) => {
     const t = 0.0011;
     const [y0, y1] = [edge + 0.0065, edge + 0.0295];
     const top = 0.049;
@@ -223,9 +229,6 @@ export function port(accent: Vec3, res: number, data: PlaceData) {
         blue,
       );
     m.box(-0.0045, 0.0045, y1 + 0.001, y1 + 0.011, top - 0.003, top + 0.0032, C.wall, { bottom: true });
-    // 横に動く台車と、吊り具
-    m.box(-0.0042, 0.0042, reach - 0.0035, reach + 0.0035, top - 0.0065, top - 0.0045, C.dark, { bottom: true });
-    m.box(0.0022, 0.0052, reach + 0.0036, reach + 0.0072, top - 0.0098, top - 0.0058, WARM, { e: 0.7, bottom: true });
     const tip = m.at([0, y0 + 0.004, top + 0.0172]);
     const end = m.at([0, y0 - 0.047, top - 0.0028]);
     const down = m.at([0, y0 - 0.02, top - 0.006]);
@@ -236,24 +239,10 @@ export function port(accent: Vec3, res: number, data: PlaceData) {
     isle.lamp(down[0], down[1], down[2], { I: 0.0013, size: 0.013, glow: 0.8, cool: true, n: [0, -0.12, -0.99] });
     isle.lamp(back[0], back[1], back[2], { I: 0.0011, size: 0.013, glow: 0.8, cool: true, n: [0, 0.2, -0.98] });
   };
-  crane(-0.075, edge + 0.004);
-  crane(0.028, sy + 0.0015);
-  // いま積んでいる 1 つ
-  if (count > 0) {
-    const [hx, hz] = [0.028, 0.0305];
-    box(hx, sy + 0.0015, hz, 0, tints[aboard % tints.length]);
-    m.box(hx - 0.0165, hx + 0.0165, sy - 0.0048, sy + 0.0078, hz + 0.0131, hz + 0.0142, hex("#d9b04a"), {
-      bottom: true,
-    });
-    for (const a of [-1, 1])
-      for (const b of [-1, 1])
-        m.bar(
-          [hx + a * 0.012, sy + 0.0015 + b * 0.0045, hz + 0.0142],
-          [hx + a * 0.0034, sy + 0.0015 + b * 0.0026, Z + 0.0425],
-          0.0003,
-          C.dark,
-        );
-  }
+  const cranes = [0.028, -0.075];
+  for (const x of cranes) crane(x);
+  // 台車、吊り具、運ぶトラックは scenes/port.ts。[腕の高さ、岸の高さ、船の甲板、船の中心の y]
+  Object.assign(isle.marks, { cranes: cranes.slice(0, moving), quay: [Z + 0.049, Z + 0.0002, 0.0122, sy], blue });
 
   // 倉庫と事務所
   const shed = (x: number, y: number, w: number, d: number, roof: Vec3) => {
@@ -290,26 +279,11 @@ export function port(accent: Vec3, res: number, data: PlaceData) {
   m.pop();
   isle.lamp(0.098, 0.015, Z + 0.0345, { I: 0, size: 0.008, color: [1, 0.2, 0.14], blink: 3.4 });
   isle.keep([0.092, 0.012, 0.02]);
-  // トラック
-  for (const [x, y, rot, load] of [
-    [0.086, -0.026, 0.05, 1],
-    [0.125, -0.03, 3.1, 0],
-    [-0.02, -0.007, 3.14, 0],
-  ]) {
-    m.push(x, y, Z + 0.0002, rot);
-    m.box(-0.0085, 0.0062, -0.0022, 0.0022, 0.0008, 0.0018, C.dark, { bottom: true });
-    m.box(0.0066, 0.0098, -0.002, 0.002, 0.0006, 0.005, load ? blue : C.white);
-    if (load) m.box(-0.0085, 0.006, -0.0022, 0.0022, 0.0018, 0.0062, C.wall2);
-    const [a, b] = [m.at([0.012, 0.0014, 0.0016]), m.at([0.012, -0.0014, 0.0016])];
-    const ahead = aim(m.at([0, 0, 0.0016]), m.at([0.02, 0, 0.0006]));
-    m.pop();
-    for (const p of [a, b]) isle.lamp(p[0], p[1], p[2], { I: 0.00002, size: 0.0055, cool: true, n: ahead });
-  }
   // 照明の柱
   for (const [x, y] of [
     [-0.145, -0.008],
     [-0.032, -0.003],
-    [0.062, -0.052],
+    [0.072, -0.034],
     [0.146, -0.012],
   ]) {
     m.cyl(x, y, Z - 0.001, Z + 0.032, 0.0006, 0.0004, 5, C.steel, { cap: false });

@@ -20,7 +20,7 @@ export function greenhouse(accent: Vec3, res: number) {
       ],
       sites: [
         [-0.018, 0.012, 0.075, 0.048, -0.2, 0.013, 0.5],
-        [0.072, -0.052, 0.045, 0.032, 0.25, 0.0105, 0.6],
+        [0.073, -0.051, 0.052, 0.038, 0.25, 0.0105, 0.5],
         [-0.1, -0.055, 0.03, 0.022, 0.5, 0.0105, 0.6],
       ],
     },
@@ -29,11 +29,6 @@ export function greenhouse(accent: Vec3, res: number) {
     res,
   );
   const { m, glass, r } = isle;
-  const leafy = mix3(hex("#5f8a5c"), accent, 0.35);
-  const plant = (x: number, y: number, z: number, w: number, h: number, seg: number, rows: number, mixK: number) => {
-    const jig = Array.from({ length: 40 }, () => 0.7 + 0.6 * r());
-    m.blob(x, y, z, w, w * 1.1, h, seg, rows, mix3(leafy, C.leaf2, r() * mixK), (i, j) => jig[(i * 7 + j * 11) % 40]);
-  };
 
   // 温室
   const L = 0.062;
@@ -41,16 +36,17 @@ export function greenhouse(accent: Vec3, res: number) {
   const H = 0.0165;
   const RH = 0.018;
   isle.keep([-0.045, 0.018, 0.045], [0.01, 0.006, 0.045]);
-  for (const mesh of [m, glass]) mesh.push(-0.018, 0.012, 0.013, -0.2);
+  const house = [-0.018, 0.012, 0.013, -0.2] as const;
+  for (const mesh of [m, glass]) mesh.push(...house);
+  // 苗は育つので、場所だけを渡して scenes/greenhouse.ts で描く。[x, y, 列の番号, 光を借りる点]
+  const bench: number[] = [];
   m.box(-L - 0.002, L + 0.002, -D - 0.002, D + 0.002, -0.006, 0.0016, C.wall, { seg: 12 });
   for (const y of [-0.0175, 0, 0.0175]) {
     m.box(-L + 0.005, L - 0.009, y - 0.0052, y + 0.0052, 0.0016, 0.0052, C.wood, { top: C.soil, seg: 12 });
-    for (let x = -L + 0.009; x < L - 0.012; x += 0.0052) {
-      const k = 0.7 + r() * 0.75;
-      const tall = y === 0 ? 1.5 : 1;
-      plant(x, y + (r() - 0.5) * 0.002, 0.0052 + 0.0036 * k * tall, 0.0032 * k, 0.0044 * k * tall, 7, 5, 0.6);
-    }
+    for (let x = -L + 0.009; x < L - 0.012; x += 0.0052)
+      bench.push(x, y + (r() - 0.5) * 0.002, Math.round(y / 0.0175) + 1, m.probe([x, y, 0.0085]));
   }
+  Object.assign(isle.marks, { house: [...house, L, D, H, RH], bench, accent });
   const t = 0.00075;
   const bay = 12;
   for (let i = 0; i <= bay; i++) {
@@ -96,23 +92,29 @@ export function greenhouse(accent: Vec3, res: number) {
   }
   for (const mesh of [m, glass]) mesh.pop();
 
-  // 畑。畝を並べる
-  const field = (cx: number, cy: number, rot: number, w: number, d: number, rows: number) => {
+  // 畑。畝を並べる。育つ作物は scenes/greenhouse.ts
+  const field = (name: string, cx: number, cy: number, rot: number, w: number, d: number, rows: number) => {
     m.push(cx, cy, 0.0105, rot);
     for (let i = 0; i < rows; i++) {
       const y = -d + (2 * d * (i + 0.5)) / rows;
       const half = (d / rows) * 0.55;
       m.box(-w, w, y - half, y + half, -0.003, 0.0014, C.soil, { seg: 8 });
-      for (let x = -w + 0.003; x < w - 0.002; x += 0.0043) {
-        const k = 0.75 + r() * 0.5;
-        if (r() > 0.08) plant(x, y, 0.0026, 0.0017 * k, 0.0019 * k, 6, 4, 0.5);
-      }
     }
     m.pop();
     isle.keep([cx, cy, Math.max(w, d) * 1.02]);
+    isle.marks[name] = [cx, cy, 0.0105, rot, w, d, rows];
   };
-  field(0.074, -0.05, 0.25, 0.034, 0.024, 7);
-  field(-0.1, -0.055, 0.5, 0.021, 0.014, 4);
+  field("field", 0.074, -0.05, 0.25, 0.036, 0.027, 7);
+  field("patch", -0.1, -0.055, 0.5, 0.021, 0.014, 4);
+  isle.marks.stand = [0.014, -0.036, isle.h(0.014, -0.036)]; // 農家の人が立つところ
+  // 畑の作業灯
+  for (const [x, y] of [
+    [0.0355, -0.05],
+    [0.0505, -0.0885],
+    [0.1135, -0.043],
+    [0.0745, -0.0185],
+  ])
+    isle.post(x, y, 0.0125, { I: 0.00013, size: 0.0085 });
 
   // 貯水タンク
   const [tx, ty] = [-0.104, 0.02];

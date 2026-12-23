@@ -1,4 +1,4 @@
-import { MOON } from "./bake";
+import { MOON } from "./land";
 import { DEG, type Vec2, type Vec3, cross, dot, mad, norm, scale, sub } from "./math";
 import type { Spot } from "./render";
 

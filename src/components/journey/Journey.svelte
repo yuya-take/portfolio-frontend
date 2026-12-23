@@ -7,28 +7,35 @@
 
   const SKY_KEY = "journey-sky";
 
-  // 案件ごとの島。place は島の形（world/places）、x は進む向きの帯からの横ずれ（次の島が、いまの島の山に隠れないように左右に振る）、data は島の中身を決める値
-  const ISLES: Record<ProjectSlug, Pick<Stop, "place" | "x" | "data" | "view">> = {
-    scorescreen: { place: "ballpark", x: -0.1 },
+  // 案件ごとの島。place は島の形（world/places）、x は進む向きの帯からの横ずれ（次の島が、いまの島の山に隠れないように左右に振る）、
+  // data は島の中身を決める値、close は着いたあとに寄って、島の中の動き（world/scenes）を見せるときの見方
+  const ISLES: Record<ProjectSlug, Pick<Stop, "place" | "x" | "data" | "view" | "close">> = {
+    scorescreen: { place: "ballpark", x: -0.1, close: { at: [-0.008, -0.002, 0.012], far: 0.38, el: 43 } },
     // 灯籠は 30 個。1 個ごとに 1.35 日ずつ前のメモとみなし、アプリと同じ式で冷ました温度を明るさにする
     latent: {
       place: "pond",
       x: 0.17,
       data: { values: Array.from({ length: 30 }, (_, i) => heatAfter(100, i * 1.35, COOLING_DAYS) / 100) },
+      close: { at: [0, 0, 0.006], far: 0.4, el: 40 },
     },
-    dew: { place: "greenhouse", x: -0.1 },
-    insaporire: { place: "kitchen", x: 0.17 },
-    triply: { place: "airport", x: -0.1 },
+    dew: { place: "greenhouse", x: -0.1, close: { at: [0.045, -0.034, 0.012], far: 0.31, el: 40 } },
+    insaporire: { place: "kitchen", x: 0.17, close: { at: [0.007, -0.002, 0.014], far: 0.3, el: 37 } },
+    triply: { place: "airport", x: -0.1, close: { at: [-0.028, -0.014, 0.012], far: 0.5, el: 37 } },
     // コンテナの数は pack の数
-    "yuya-claude-code": { place: "port", x: 0.17, data: { values: [PACKS.length] } },
+    "yuya-claude-code": {
+      place: "port",
+      x: 0.17,
+      data: { values: [PACKS.length] },
+      close: { at: [-0.018, -0.056, 0.018], far: 0.4, el: 33 },
+    },
   };
   const HOME: Pick<Stop, "place" | "x"> = { place: "home", x: -0.06 };
 
   // 止まる場所：出発地 → 自己紹介 → 案件 → スキル → お問い合わせ（出発地に戻る）。
   // 下の欄（data-block）と右端の目盛り（data-rail）は、この順に並べる
   const stops: (Stop & { hash?: string })[] = [
-    { label: "出発地", ...HOME, view: { far: 1.02, at: [0, 0.02, 0] } },
-    { label: "自己紹介", place: "golf", x: 0.2, hash: "#about" },
+    { label: "出発地", ...HOME, view: { far: 1.02, at: [0, 0.02, 0] }, close: { at: [-0.012, -0.014, 0.01], far: 0.74 } },
+    { label: "自己紹介", place: "golf", x: 0.2, hash: "#about", close: { at: [-0.026, 0.004, 0.012], far: 0.47, el: 42 } },
     ...projects.map((project) => ({
       label: project.name,
       hash: `#${project.slug}`,
@@ -41,10 +48,17 @@
       place: "tower",
       x: -0.1,
       hash: "#skills",
+      close: { at: [0, 0.004, 0.032], far: 0.5 },
       data: { values: skillGroups.map((group) => group.skills.length), labels: skillGroups.map((group) => group.name) },
     },
     // 同じ港町を、灯台の側から見る
-    { label: "お問い合わせ", ...HOME, view: { far: 0.68, at: [0.085, -0.06, 0.01], el: 24, az: 24 }, toBeacon: true },
+    {
+      label: "お問い合わせ",
+      ...HOME,
+      view: { far: 0.68, at: [0.085, -0.06, 0.01], el: 24, az: 24 },
+      close: { far: 0.52, at: [0.09, -0.075, 0.012] },
+      toBeacon: true,
+    },
   ];
   const FIRST_PROJECT = 2;
   const LAST = stops.length - 1;

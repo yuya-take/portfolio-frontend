@@ -55,30 +55,26 @@ export function tower(accent: Vec3, res: number, data: PlaceData) {
     [[0.112, -0.05], [0.112, 0.062], 0.0055],
   ];
   for (const [a, b, w] of streets) isle.road([a, b], w, C.asphalt);
-  for (const [a, b, w] of streets) {
-    // 走っている車の灯り。片側は白、片側は赤
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const u: Vec2 = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
-    for (let d = r() * 0.01; d < l; d += 0.012 + r() * 0.022) {
-      const side = r() > 0.5 ? 1 : -1;
-      const x = a[0] + u[0] * d + u[1] * side * w * 0.24;
-      const y = a[1] + u[1] * d - u[0] * side * w * 0.24;
-      const z = isle.h(x, y);
-      if (z < 0.006) continue;
-      m.push(x, y, z, Math.atan2(u[1] * side, u[0] * side));
-      m.box(-0.0016, 0.0016, -0.0008, 0.0008, 0.0002, 0.0013, [C.white, C.steel, C.dark][Math.floor(r() * 3)]);
-      const [f, k] = [m.at([0.0019, 0, 0.0008]), m.at([-0.0019, 0, 0.0008])];
-      m.pop();
-      isle.lamp(f[0], f[1], f[2], { I: 0.000008, size: 0.0036, glow: 0.8, color: [1, 0.92, 0.76] });
-      isle.lamp(k[0], k[1], k[2], { I: 0, size: 0.003, glow: 0.7, color: [1, 0.2, 0.12] });
-    }
-  }
+  // 走る車は scenes/tower.ts。通りごとに、道の幅と、高さをつけた線を渡す
+  streets.forEach(([a, b], i) => {
+    const line = Array.from(
+      { length: 24 },
+      (_, k): Vec2 => [a[0] + ((b[0] - a[0]) * k) / 23, a[1] + ((b[1] - a[1]) * k) / 23],
+    );
+    isle.trace(
+      `street${i}`,
+      line.filter(([x, y]) => isle.h(x, y) > 0.0065),
+      0.0002,
+    );
+  });
+  isle.marks.widths = streets.map(([, , w]) => w);
   for (const y of [-0.018, 0.056, -0.054]) {
     for (let x = -0.105; x < 0.11; x += 0.021)
       isle.post(x, y + 0.0058, 0.0068, { I: 0.000026, glow: 0.7, size: 0.0055 });
   }
 
   // 5 つのビル。帯のような窓が 1 階ずつ重なる
+  isle.marks.blocks = floors.flatMap((n, i) => [...spots[i % 5], Z, n * FLOOR, D * [1, 1.08, 1.02, 1.04, 0.98][i % 5]]);
   floors.forEach((n, i) => {
     const spot = spots[i % spots.length];
     const [x, y] = spot;

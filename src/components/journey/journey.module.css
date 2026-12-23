@@ -372,6 +372,15 @@
 .journey .block[data-on] {
   pointer-events: auto;
 }
+/* 枠の無い欄は、寄った島の灯りと文字が重なるので、縁のぼけた空の色を下に敷く */
+.journey .block:not(.pass)::before {
+  content: "";
+  position: absolute;
+  inset: -44px -56px -44px -100px; /* 左は画面の端まで */
+  z-index: -1;
+  background: linear-gradient(to right, color-mix(in srgb, var(--sky) 72%, transparent) 72%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 18% 82%, transparent);
+}
 .journey .eyebrow {
   margin: 0 0 16px;
   display: flex;
@@ -945,6 +954,9 @@
     inset: 0;
     opacity: var(--veil, 1);
     background: linear-gradient(to bottom, transparent 42%, color-mix(in srgb, var(--sky) 92%, transparent) 60%);
+  }
+  .journey .block:not(.pass)::before {
+    content: none;
   }
   .journey .block {
     top: auto;

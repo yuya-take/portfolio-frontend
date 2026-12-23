@@ -1,7 +1,7 @@
 import type { PlaceData } from ".";
-import { C, WARM, hex } from "../colors";
-import { Island } from "../kit";
-import { type Vec2, type Vec3, lerp, mix3, noise, scale, sstep } from "../math";
+import { C, WARM } from "../colors";
+import { Island, rounded } from "../kit";
+import { type Vec2, type Vec3, lerp, mix3, noise, sstep } from "../math";
 
 /**
  * 灯籠の池（Latent）。桟橋から流した灯籠が、時間がたつほど遠くへ行き、暗く青くなる。
@@ -33,7 +33,6 @@ export function pond(accent: Vec3, res: number, data: PlaceData) {
     res,
   );
   const { m, r } = isle;
-  const paper = hex("#e8dcc4");
   isle.keep([-0.03, -0.014, 0.075], [0.034, 0.018, 0.072]);
 
   // 流れていく道すじ。手前の桟橋から、奥の岸へ。遠くへ行くほど散らばる
@@ -56,6 +55,20 @@ export function pond(accent: Vec3, res: number, data: PlaceData) {
     return [lerp(stream[i][0], stream[i + 1][0], k - i), lerp(stream[i][1], stream[i + 1][1], k - i)];
   };
   const cold: Vec3 = [0.42, 0.56, 0.78];
+  // 灯籠は流れていくので、並ぶ場所と温度だけを渡して scenes/pond.ts で描く。ここでは、まわりを照らす光だけを焼き付ける
+  const w = 0.0027;
+  const h = 0.0072;
+  isle.model("lantern", 60, (m) => {
+    m.box(-w * 1.35, w * 1.35, -w * 1.35, w * 1.35, 0.0002, 0.0011, C.wood);
+    for (const a of [-1, 1]) {
+      for (const b of [-1, 1])
+        m.box(a * w - 0.00022, a * w + 0.00022, b * w - 0.00022, b * w + 0.00022, 0.001, h + 0.0005, C.dark);
+      m.box(-w, w, a * w - 0.00022, a * w + 0.00022, h, h + 0.0005, C.dark);
+      m.box(a * w - 0.00022, a * w + 0.00022, -w, w, h, h + 0.0005, C.dark);
+    }
+    m.box(-w * 0.9, w * 0.9, -w * 0.9, w * 0.9, h - 0.0002, h + 0.0001, C.roof2);
+  });
+  isle.marks.lantern = [w * 2, h];
   const put: Vec2[] = [];
   heats.forEach((heat, i) => {
     const t = i / Math.max(heats.length - 1, 1);
@@ -68,26 +81,59 @@ export function pond(accent: Vec3, res: number, data: PlaceData) {
     }
     put.push(spot);
     const [x, y] = spot;
-    const w = 0.0027;
-    const h = 0.0072;
-    // 温かいうちは橙、冷めるほど薄い青で暗くなる（アプリの点の色と同じ向き）
-    const hue = mix3(cold, WARM, sstep(0.15, 0.6, heat));
-    const glow = scale(hue, 0.05 + 0.95 * heat ** 1.4);
-    m.push(x, y, 0, r() * 1.5);
-    m.box(-w * 1.35, w * 1.35, -w * 1.35, w * 1.35, 0.0002, 0.0011, C.wood);
-    m.box(-w, w, -w, w, 0.0011, h, glow, { e: 0.9, top: scale(paper, 0.5), topE: 0 });
-    for (const a of [-1, 1]) {
-      for (const b of [-1, 1]) {
-        m.box(a * w - 0.00022, a * w + 0.00022, b * w - 0.00022, b * w + 0.00022, 0.001, h + 0.0005, C.dark);
-      }
-    }
-    m.pop();
-    isle.lamp(x, y, h * 0.7, { I: 0.00009 * heat, size: 0.009 + 0.02 * heat, glow: 0.1 + 0.8 * heat, color: hue });
+    isle.lamp(x, y, h * 0.7, { I: 0.00009 * heat, color: mix3(cold, WARM, sstep(0.15, 0.6, heat)), dim: true });
   });
+  isle.marks.stream = put.flatMap(([x, y], i) => [x, y, heats[i]]);
 
   // 灯籠を流す桟橋
   const dock = isle.shore(-0.11, -0.05, 0.35, 0.002);
   isle.pier(dock[0] - 0.006, dock[1] - 0.002, 0.35, 0.034, 0.008);
+  isle.marks.dock = [dock[0] - 0.006, dock[1] - 0.002, 0.0045, 0.35, 0.034];
+  isle.deck(
+    "plank",
+    [0, 1].map(
+      (t): Vec3 => [dock[0] - 0.006 + Math.cos(0.35) * 0.034 * t, dock[1] - 0.002 + Math.sin(0.35) * 0.034 * t, 0.0045],
+    ),
+  );
+  // 冷めた灯籠のあいだを回る小舟と、その道
+  isle.model("skiff", 48, (m) => {
+    const rim: Vec2[] = [
+      [-0.0086, -0.0018],
+      [-0.002, -0.0025],
+      [0.005, -0.002],
+      [0.0098, 0],
+      [0.005, 0.002],
+      [-0.002, 0.0025],
+      [-0.0086, 0.0018],
+    ];
+    rim.forEach((p, i) => {
+      const q = rim[(i + 1) % rim.length];
+      const low = ([x, y]: Vec2): Vec3 => [x * 0.86, y * 0.62, -0.0006];
+      m.quad(low(p), low(q), [...q, 0.0021], [...p, 0.0021], C.wood, 0, [0, 0, 0.0006]);
+    });
+    m.fan(
+      rim.map(([x, y]): Vec2 => [x * 0.94, y * 0.9]),
+      0.0012,
+      C.dark,
+      0,
+      null,
+      1,
+    );
+    for (const x of [-0.0045, 0.0015]) m.box(x - 0.0005, x + 0.0005, -0.0021, 0.0021, 0.0014, 0.0019, C.wood);
+  });
+  isle.marks.row = rounded([
+    [-0.016, 0.016],
+    [0.004, 0.026],
+    [0.026, 0.04],
+    [0.05, 0.036],
+    [0.066, 0.02],
+    [0.052, 0.008],
+    [0.028, 0.014],
+    [0.006, 0.01],
+    [-0.016, 0.004],
+    [-0.024, 0.01],
+    [-0.016, 0.016],
+  ]).flatMap(([x, y]) => [x, y, 0]);
 
   // 池に張り出した四阿
   m.push(0.066, 0.058, 0, -0.75);

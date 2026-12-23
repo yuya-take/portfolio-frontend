@@ -3,10 +3,12 @@ import { type Baked, type Grid, type Tier, createBaker } from "./bake";
 import type { Built } from "./build";
 import { type Buffers, Program, bindTexture, mipmap, target, texture, vertices } from "./gl";
 import { S } from "./land";
+import { type Troupe, createLive } from "./live";
 import { type Vec3, dot, toLinear } from "./math";
 import { Mesh } from "./mesh";
 import { addPlane } from "./plane";
 import * as glsl from "./shaders";
+import type { Stage } from "./stage";
 
 // 星と島を描く。島は add() で渡されたあと、work() のたびに少しずつ下ごしらえが進み、終わったものから描かれる。
 
@@ -31,8 +33,8 @@ export type View = Spot & {
   /** これより遠くは、もやがかかる */
   clear: number;
   sky: Sky;
-  /** 描く島の番号と、灯りがついている度合い、海に沈んでいる深さ */
-  isles: { id: number; seen: number; sink: number }[];
+  /** 描く島の番号と、灯りがついている度合い、海に沈んでいる深さ、島の上で動くものを並べる関数 */
+  isles: { id: number; seen: number; sink: number; play: ((stage: Stage) => void) | null }[];
   craft: Craft | null;
   /** 灯台の光の向き */
   beam: number;
@@ -48,6 +50,8 @@ export type World = {
   has(id: number): boolean;
   /** 描けたら true。シェーダーの準備ができるまでは何もしない */
   draw(view: View): boolean;
+  /** いちばん手前の島に、球のように速く動くものがあるか */
+  readonly lively: boolean;
 };
 
 const NEAR = 0.02;
@@ -69,6 +73,7 @@ export function createWorld(canvas: HTMLCanvasElement, tier: Tier): World | null
     alpha: false,
     antialias: true,
     depth: true,
+    stencil: true,
     powerPreference: "high-performance",
   });
   if (!context) return null;
@@ -81,6 +86,9 @@ export function createWorld(canvas: HTMLCanvasElement, tier: Tier): World | null
     sky: make(glsl.FULL, glsl.SKY_FS, { tWave: 4 }),
     land: make(glsl.LAND_VS, glsl.LAND_FS, { tH: 0, tColor: 1, tLight: 2, tWave: 4, tGrain: 5 }),
     props: make(glsl.PROPS_VS, glsl.PROPS_FS, { tLight: 2 }),
+    actor: make(glsl.ACTOR_VS, glsl.PROPS_FS, { tH: 0, tLight: 2, tSolid: 3 }),
+    cast: make(glsl.CAST_VS, glsl.CAST_FS, { tH: 0, tLight: 2, tSolid: 3 }),
+    decal: make(glsl.DECAL_VS, glsl.DECAL_FS, { tH: 0, tLight: 2, tSolid: 3 }),
     glass: make(glsl.GLASS_VS, glsl.GLASS_FS),
     glow: make(glsl.GLOW_VS, glsl.GLOW_FS),
     streak: make(glsl.STREAK_VS, glsl.STREAK_FS, { tWave: 4 }),
@@ -116,6 +124,8 @@ export function createWorld(canvas: HTMLCanvasElement, tier: Tier): World | null
   // 頂点のデータが要らない描画で使う。0 番が空だと遅くなる環境があるので、使わない値を入れておく
   const empty = vertices(gl, [{ data: new Uint8Array(64), attrs: [{ loc: 0, size: 1, type: gl.UNSIGNED_BYTE }] }]).vao;
   const baker = createBaker(gl, tier, grids, empty);
+  const live = createLive(gl);
+  let lively = false;
 
   // 飛行機
   const model = new Mesh();
@@ -132,7 +142,7 @@ export function createWorld(canvas: HTMLCanvasElement, tier: Tier): World | null
   gl.bufferData(gl.UNIFORM_BUFFER, frame.byteLength, gl.DYNAMIC_DRAW);
 
   // 組み立てた形（built）は大きいので、下ごしらえが終わったら手放す
-  type Isle = { spot: Spot; foot: Vec3; beacon: Vec3 | null; baked: Baked | null };
+  type Isle = { spot: Spot; foot: Vec3; beacon: Vec3 | null; baked: Baked | null; troupe: Troupe };
   const isles = new Map<number, Isle>();
   const queue: { isle: Isle; steps: Generator<void, Baked> }[] = [];
   // 1 度に進める歩数。GPU が次のフレームまでに終えられる量に合わせて、増やしたり減らしたりする
@@ -200,7 +210,8 @@ export function createWorld(canvas: HTMLCanvasElement, tier: Tier): World | null
       H = h;
     },
     add(id, built, spot) {
-      const isle: Isle = { spot, foot: built.foot, beacon: built.beacon, baked: null };
+      const { foot, beacon, models } = built;
+      const isle: Isle = { spot, foot, beacon, baked: null, troupe: live.gather(models) };
       isles.set(id, isle);
       queue.push({ isle, steps: baker.bake(built) });
     },
@@ -242,7 +253,7 @@ export function createWorld(canvas: HTMLCanvasElement, tier: Tier): World | null
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.depthMask(true);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.clear(gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
       bindTexture(gl, 4, tiles.wave);
       bindTexture(gl, 5, tiles.grain);
 
@@ -250,12 +261,12 @@ export function createWorld(canvas: HTMLCanvasElement, tier: Tier): World | null
       P.sky.use();
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-      const shown = view.isles.flatMap(({ id, seen, sink }) => {
+      const shown = view.isles.flatMap(({ id, seen, sink, play }) => {
         const isle = isles.get(id);
         if (!isle?.baked || !inView(isle.spot, view)) return [];
         const { C } = isle.spot;
         const dist = Math.hypot(C[0] - view.pos[0], C[1] - view.pos[1], C[2] - view.pos[2]);
-        return [{ ...isle, baked: isle.baked, seen, sink, dist }];
+        return [{ ...isle, baked: isle.baked, seen, sink, play, dist }];
       });
       shown.sort((a, b) => b.dist - a.dist);
       const place = (p: Program, isle: (typeof shown)[number]) => {
@@ -265,10 +276,12 @@ export function createWorld(canvas: HTMLCanvasElement, tier: Tier): World | null
         gl.uniform3fv(p.u("uE2"), isle.spot.E2);
         gl.uniform3f(p.u("uSeen"), isle.seen, isle.foot[0], isle.foot[1]);
         gl.uniform1f(p.u("uSink"), isle.sink);
+        return p;
       };
 
+      lively = false;
       for (const isle of shown) {
-        const { baked } = isle;
+        const { baked, play } = isle;
         // 網の 1 目が、画面でおよそ 3 px より細かくならないようにする
         const px = ((2 * S) / tier.land / isle.dist / view.tan) * (H / 2);
         const stride = tier.strides.find((s) => s * px > 3) ?? tier.strides[2];
@@ -288,6 +301,13 @@ export function createWorld(canvas: HTMLCanvasElement, tier: Tier): World | null
         bindTexture(gl, 2, baked.solid.light);
         gl.bindVertexArray(baked.solid.vao);
         gl.drawArrays(gl.TRIANGLES, 0, baked.solid.count);
+        if (!play) continue;
+        // 遠い島から順に描くので、最後に残るのは、いちばん手前の島のもの
+        lively = live.perform(isle.troupe, baked, play, view.sky.paper, {
+          actor: () => place(P.actor, isle),
+          cast: () => place(P.cast, isle),
+          decal: () => place(P.decal, isle),
+        });
       }
 
       const { craft } = view;
@@ -327,6 +347,8 @@ export function createWorld(canvas: HTMLCanvasElement, tier: Tier): World | null
             gl.bindVertexArray(glow.vao);
             gl.drawArrays(gl.POINTS, 0, glow.count);
           }
+          if (isle.play)
+            live.shine(isle.troupe, { glow: () => place(P.glow, isle), streak: () => place(P.streak, isle) });
           if (isle.beacon && isle.seen > 0.5) {
             place(P.beam, isle);
             gl.uniform3fv(P.beam.u("uAt"), isle.beacon);
@@ -352,6 +374,9 @@ export function createWorld(canvas: HTMLCanvasElement, tier: Tier): World | null
       gl.disable(gl.BLEND);
       gl.bindVertexArray(null);
       return true;
+    },
+    get lively() {
+      return lively;
     },
   };
 }

@@ -2,7 +2,7 @@ import { C, WARM } from "./colors";
 import { Paint } from "./ground";
 import { S, type Shape, heightOf } from "./land";
 import { type Vec2, type Vec3, clamp, lerp, mix3, norm, rng, sub, toSegment } from "./math";
-import { Mesh } from "./mesh";
+import { Mesh, type MeshData } from "./mesh";
 
 // 島に置くものの部品：木、家、船、外灯、桟橋、窓。
 // 島の 1 つひとつは places/ にあり、ここの部品を並べて作る。
@@ -24,6 +24,8 @@ export type Lamp = {
   /** 点滅の周期（秒）。0 なら点いたまま */
   blink: number;
   color: Vec3 | null;
+  /** まわりを照らすだけで、にじみと水面の筋は描かない（灯りが動くので、scenes/ の側で描く） */
+  dim: boolean;
 };
 
 /** 上に重ねる文字。p は文字の足もと、foot はそこから下ろす線の先 */
@@ -45,7 +47,7 @@ type HouseOptions = {
 export class Island {
   /** 地形の起伏と、置いたもの */
   readonly h: (x: number, y: number) => number;
-  readonly m = new Mesh();
+  m = new Mesh();
   readonly glass = new Mesh();
   readonly paint: Paint;
   readonly lamps: Lamp[] = [];
@@ -54,6 +56,10 @@ export class Island {
   readonly smoke: Vec3[] = [];
   /** 灯台の光が出るところ */
   beacon: Vec3 | null = null;
+  /** 動くもの（scenes/）に渡す、位置や高さの控え */
+  readonly marks: Record<string, number[]> = {};
+  /** 動くものの形。1 の大きさに収めて作り、置くときに縮める */
+  readonly models: Record<string, MeshData> = {};
   /** 草の色 */
   grass: Vec3 = C.grass;
   readonly r: () => number;
@@ -87,8 +93,34 @@ export class Island {
       n: null,
       blink: 0,
       color: null,
+      dim: false,
       ...o,
     });
+  }
+  /**
+   * 動くものの形を作る。k は、1 の大きさに収めるための倍率（置くときに 1 / k にする）。
+   * draw のあいだは this.m が新しい Mesh に替わるので、windows などの部品をそのまま使える
+   */
+  model(name: string, k: number, draw: (m: Mesh) => void) {
+    if (this.models[name]) return;
+    const kept = this.m;
+    this.m = new Mesh();
+    this.m.push(0, 0, 0, 0, k);
+    draw(this.m);
+    this.models[name] = this.m.data();
+    this.m = kept;
+  }
+  /** 道や線を、高さをつけて控える。scenes/ で、その上を動かす */
+  trace(name: string, pts: Vec2[], lift = 0) {
+    this.marks[name] = pts.flatMap(([x, y]) => [x, y, Math.max(this.h(x, y), 0) + lift]);
+  }
+  /**
+   * 桟橋や岸壁のような、置いたものの上の線を控える。下の地面は陰になっているので、そこを通るものが借りる光を、
+   * 線の上の点でも受けておく（番号は、名前に Light を付けた控えに入る）
+   */
+  deck(name: string, pts: Vec3[]) {
+    this.marks[name] = pts.flat();
+    this.marks[`${name}Light`] = [pts.map(([x, y, z]) => this.m.probe([x, y, z + 0.0012]))[0]];
   }
 
   /* ---------- 場所を探す ---------- */
@@ -132,16 +164,7 @@ export class Island {
   /* ---------- 道 ---------- */
   /** 角を丸めた道を引く */
   road(points: Vec2[], w = 0.006, col: Vec3 = C.path) {
-    let p = points;
-    for (let k = 0; k < 3; k++) {
-      const q: Vec2[] = [p[0]];
-      for (let i = 0; i < p.length - 1; i++) {
-        const [a, b] = [p[i], p[i + 1]];
-        q.push([lerp(a[0], b[0], 0.25), lerp(a[1], b[1], 0.25)], [lerp(a[0], b[0], 0.75), lerp(a[1], b[1], 0.75)]);
-      }
-      q.push(p[p.length - 1]);
-      p = q;
-    }
+    const p = rounded(points);
     for (let i = 0; i < p.length - 1; i++) this.occupy(p[i], p[i + 1], w / 2);
     this.paint.line(p, w, col, 0.85);
     return p;
@@ -338,37 +361,42 @@ export class Island {
   }
 
   /* ---------- 海辺 ---------- */
+  /** 船。波に揺れるので、形と置き場所だけを渡し、描くのは scenes/ に任せる */
   boat(x: number, y: number, rot: number, k = 1, o: { hull?: Vec3; lit?: boolean } = {}) {
-    const { m } = this;
-    m.push(x, y, 0.0006, rot, k);
-    const L = 0.011;
-    const B = 0.0036;
-    const deck: Vec2[] = [
-      [-L, -B * 0.8],
-      [L * 0.35, -B],
-      [L * 1.15, 0],
-      [L * 0.35, B],
-      [-L, B * 0.8],
-    ];
-    const hull = deck.map(([a, b]): Vec2 => [a * 0.86, b * 0.6]);
-    deck.forEach((d, i) => {
-      const j = (i + 1) % 5;
-      m.quad(
-        [...hull[i], 0],
-        [...hull[j], 0],
-        [...deck[j], 0.0028],
-        [...d, 0.0028],
-        o.hull ?? C.white,
-        0,
-        [0, 0, 0.001],
-      );
+    this.model("boat", 40, (m) => {
+      const L = 0.011;
+      const B = 0.0036;
+      const deck: Vec2[] = [
+        [-L, -B * 0.8],
+        [L * 0.35, -B],
+        [L * 1.15, 0],
+        [L * 0.35, B],
+        [-L, B * 0.8],
+      ];
+      const hull = deck.map(([a, b]): Vec2 => [a * 0.86, b * 0.6]);
+      m.dye = true;
+      deck.forEach((d, i) => {
+        const j = (i + 1) % 5;
+        m.quad(
+          [...hull[i], -0.0008],
+          [...hull[j], -0.0008],
+          [...deck[j], 0.0028],
+          [...d, 0.0028],
+          C.white,
+          0,
+          [0, 0, 0.001],
+        );
+      });
+      m.dye = false;
+      m.fan(deck, 0.0028, C.wood);
+      m.box(-L * 0.62, L * 0.05, -B * 0.55, B * 0.55, 0.0025, 0.0062, C.wall, { top: C.roof2 });
+      this.windows([-L * 0.55, -B * 0.55], [-L * 0.02, -B * 0.55], 0.004, 0.0055, 1, 1, { lit: 1, w: 0.85, h: 1 });
+      this.windows([-L * 0.02, B * 0.55], [-L * 0.55, B * 0.55], 0.004, 0.0055, 1, 1, { lit: 1, w: 0.85, h: 1 });
     });
-    m.fan(deck, 0.0028, C.wood);
-    m.box(-L * 0.62, L * 0.05, -B * 0.55, B * 0.55, 0.0025, 0.0062, C.wall, { top: C.roof2 });
-    this.windows([-L * 0.55, -B * 0.55], [-L * 0.02, -B * 0.55], 0.004, 0.0055, 1, 1, { lit: 1, w: 0.85, h: 1 });
-    this.windows([-L * 0.02, B * 0.55], [-L * 0.55, B * 0.55], 0.004, 0.0055, 1, 1, { lit: 1, w: 0.85, h: 1 });
-    m.pop();
-    if (o.lit ?? true) this.lamp(x, y, 0.009 * k, { I: 0.00002, size: 0.007, glow: 0.7 });
+    const lit = o.lit ?? true;
+    this.marks.boats ??= [];
+    this.marks.boats.push(x, y, rot, k, ...(o.hull ?? C.white), Number(lit));
+    if (lit) this.lamp(x, y, 0.009 * k, { I: 0.00002, dim: true });
   }
   /** 桟橋。(x, y) から rot の向きへ len だけ伸びる */
   pier(x: number, y: number, rot: number, len: number, w = 0.006) {
@@ -388,6 +416,21 @@ export class Island {
     m.cyl(ex, ey, 0.004, 0.0105, 0.00028, 0.00022, 4, C.dark, { cap: false });
     this.lamp(ex, ey, 0.0108, { I: 0.00003, size: 0.008 });
   }
+}
+
+/** 折れ線の角を丸める。両端は動かさない */
+export function rounded(points: Vec2[]) {
+  let p = points;
+  for (let k = 0; k < 3; k++) {
+    const q: Vec2[] = [p[0]];
+    for (let i = 0; i < p.length - 1; i++) {
+      const [a, b] = [p[i], p[i + 1]];
+      q.push([lerp(a[0], b[0], 0.25), lerp(a[1], b[1], 0.25)], [lerp(a[0], b[0], 0.75), lerp(a[1], b[1], 0.75)]);
+    }
+    q.push(p[p.length - 1]);
+    p = q;
+  }
+  return p;
 }
 
 /** a から b を向く向き */

@@ -1,6 +1,6 @@
 import { C, COOL, WARM, hex } from "../colors";
 import { Island, aim } from "../kit";
-import { TAU, type Vec2, type Vec3, mix3, noise, sstep } from "../math";
+import { TAU, type Vec2, type Vec3, mix3, noise, rng, sstep } from "../math";
 
 /** 球場（ScoreScreen AI）。ナイターの灯りと、9 回まで並んだスコアボード */
 export function ballpark(accent: Vec3, res: number) {
@@ -33,7 +33,8 @@ export function ballpark(accent: Vec3, res: number) {
   const mown = mix3(hex("#6d8a57"), accent, 0.1);
   const dirt = hex("#a87f55");
   isle.keep([-0.012, 0.004, 0.104]);
-  m.push(0, -0.052, Z, 0.16);
+  const field = [0, -0.052, Z, 0.16] as const;
+  m.push(...field);
 
   // 本塁を原点に、外野を奥に置く。t は中堅の向きからの角度
   const A = Math.PI / 4;
@@ -148,14 +149,24 @@ export function ballpark(accent: Vec3, res: number) {
   steps.push([topO + 0.0012, topZ], [topO + 0.0012, -0.004]);
   const seat = mix3(C.wall2, accent, 0.72);
   m.sweep(seats, steps, (k) => (k >= steps.length - 3 ? C.wall : k % 2 === 1 ? seat : C.wall2));
+  /** 客席の前の縁から、外へ o だけずらした線 */
+  const outward = (o: number) =>
+    seats.map((p, i): Vec2 => {
+      const a = seats[Math.max(0, i - 1)];
+      const c = seats[Math.min(seats.length - 1, i + 1)];
+      const l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      return [p[0] + ((c[1] - a[1]) / l) * o, p[1] - ((c[0] - a[0]) / l) * o];
+    });
+  // 観客 [x, y, z, 向き, 光を借りる点]。動きは scenes/ballpark.ts
+  const pick = rng(5);
+  const crowd: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    const z = 0.0032 + (i + 1) * 0.0021;
+    for (const [x, y, a] of isle.along(outward(0.0041 + i * 0.0031 + 0.0017), 0.0034, 0.002 + pick() * 0.001))
+      if (pick() < 0.6) crowd.push(x, y, z, a + Math.PI / 2, m.probe([x, y, z + 0.0012]));
+  }
   // 外壁の開口。中の明かりが漏れる
-  const shell = seats.map((p, i): Vec2 => {
-    const a = seats[Math.max(0, i - 1)];
-    const c = seats[Math.min(seats.length - 1, i + 1)];
-    const l = Math.hypot(c[0] - a[0], c[1] - a[1]);
-    return [p[0] + ((c[1] - a[1]) / l) * (topO + 0.00135), p[1] - ((c[0] - a[0]) / l) * (topO + 0.00135)];
-  });
-  isle.along(shell, 0.0062, 0.003).forEach(([x, y, a], i) => {
+  isle.along(outward(topO + 0.00135), 0.0062, 0.003).forEach(([x, y, a], i) => {
     const u: Vec2 = [Math.cos(a) * 0.0018, Math.sin(a) * 0.0018];
     const n: Vec2 = [Math.sin(a), -Math.cos(a)];
     const on = r() > 0.12;
@@ -169,22 +180,22 @@ export function ballpark(accent: Vec3, res: number) {
     const q = m.at([x + n[0] * 0.006, y + n[1] * 0.006, 0.004]);
     if (i < 34) isle.lamp(q[0], q[1], q[2], { I: 0.000022, glow: 0 });
   });
-  // 本塁の後ろの屋根
+  // 本塁の後ろの屋根。打席が隠れないように、後ろの席だけに掛ける
   const eaves = [0.03, 0.018]
     .map((d) => foul(-1, d))
     .concat(
       backstop,
       [0.018, 0.03].map((d) => foul(1, d)),
     );
-  const zr = topZ + 0.0062;
+  const zr = topZ + 0.0045;
   m.sweep(
     eaves,
     [
-      [0.0115, zr + 0.0022],
-      [0.0245, zr],
-      [0.0245, zr - 0.0009],
-      [0.0115, zr + 0.0013],
-      [0.0115, zr + 0.0022],
+      [0.0172, zr + 0.0012],
+      [0.0258, zr],
+      [0.0258, zr - 0.0009],
+      [0.0172, zr + 0.0003],
+      [0.0172, zr + 0.0012],
     ],
     (k) => (k === 0 ? C.wall : C.wall2),
   );
@@ -193,7 +204,7 @@ export function ballpark(accent: Vec3, res: number) {
     const l = Math.hypot(x, y) || 1;
     const d: Vec2 =
       i < 2 ? [-Math.cos(A), -Math.sin(A)] : i > eaves.length - 3 ? [Math.cos(A), -Math.sin(A)] : [x / l, y / l];
-    const [px, py] = [x + d[0] * 0.0225, y + d[1] * 0.0225];
+    const [px, py] = [x + d[0] * 0.0232, y + d[1] * 0.0232];
     m.box(px - 0.0003, px + 0.0003, py - 0.0003, py + 0.0003, topZ - 0.002, zr, C.steel);
   });
 
@@ -221,8 +232,8 @@ export function ballpark(accent: Vec3, res: number) {
     [-0.36, 0.121, 0.052],
     [0.36, 0.121, 0.052],
     [0.86, 0.108, 0.05],
-    [-2.0, 0.043, 0.053],
-    [2.0, 0.043, 0.053],
+    [-1.72, 0.066, 0.05],
+    [1.72, 0.066, 0.05],
   ]) {
     const [x, y] = pol(t, d);
     m.push(x, y, 0, Math.atan2(0.045 - y, -x));
@@ -241,6 +252,7 @@ export function ballpark(accent: Vec3, res: number) {
     isle.lamp(w[0], w[1], w[2], { I: 0.0021, size: 0.034, glow: 0.75, cool: true, n: aim(w, m.at([0, 0.05, 0])) });
   }
   m.pop();
+  Object.assign(isle.marks, { field: [...field], base: [h], crowd, accent });
 
   // 町と道、港
   const road = isle.road(

@@ -1,5 +1,5 @@
 import { C, COOL, WARM, hex } from "../colors";
-import { Island } from "../kit";
+import { Island, rounded } from "../kit";
 import { TAU, type Vec2, type Vec3, noise, sstep } from "../math";
 
 // 入り江 [x, y, 幅, 奥行き]。岸壁はこの縁に沿う
@@ -82,6 +82,14 @@ export function home(_accent: Vec3, res: number) {
   isle.street(third, { off: 0.0105, step: 0.0155, skip: 0.22, lit: 0.65 });
   isle.posts(front, 0.0165, -0.0048, { I: 0.00004, glow: 1 });
   isle.posts(second, 0.03);
+  // 岸壁の通りには路面電車の線路。電車、車、人、船は scenes/home.ts で動かす
+  isle.paint.line(front, 0.0022, C.asphalt, 0.55);
+  isle.trace("tram", front, 0.0005);
+  isle.trace("street", second, 0.0003);
+  isle.deck(
+    "walk",
+    inland(0.0068).map(([x, y]): Vec3 => [x, y, 0.0067]),
+  );
 
   // 駅前の時計塔
   const [cx, cy] = [0.0, 0.055];
@@ -95,14 +103,13 @@ export function home(_accent: Vec3, res: number) {
       (_, k): Vec3 => [Math.cos((k / 16) * TAU) * 0.0026, -0.0043, 0.0176 + Math.sin((k / 16) * TAU) * 0.0026],
     );
     face.forEach((p, k) => m.tri([0, -0.0043, 0.0176], p, face[(k + 1) % 16], COOL, 0.9, [0, 0, 0.0176]));
-    m.bar([0, -0.0045, 0.0176], [0.0004, -0.0045, 0.0196], 0.0003, C.dark);
-    m.bar([0, -0.0045, 0.0176], [0.0014, -0.0045, 0.0168], 0.0003, C.dark);
     m.pop();
   }
   m.cyl(0, 0, 0.0226, 0.0315, 0.0052, 0, 4, C.roof, { smooth: false });
   m.pop();
   isle.lamp(cx, cy - 0.008, isle.h(cx, cy) + 0.017, { I: 0.00006, size: 0.012, glow: 0.35 });
   isle.keep([cx, cy, 0.009]);
+  isle.marks.clock = [cx, cy, isle.h(cx, cy) + 0.0176];
 
   // 桟橋と船
   for (const [i, len, w] of [
@@ -125,8 +132,27 @@ export function home(_accent: Vec3, res: number) {
     }
   }
   isle.boat(-0.072, -0.082, 0.5, 0.95);
-  isle.boat(0.084, -0.128, 2.7, 1.05);
-  isle.boat(-0.13, -0.19, 0.2, 1.1);
+  isle.boat(-0.142, -0.175, 0.2, 1.1);
+  const loop = (points: Vec2[]) => rounded([...points, points[0]]).flatMap(([x, y]) => [x, y, 0]);
+  isle.marks.sail0 = loop([
+    [0.03, -0.062],
+    [0.062, -0.082],
+    [0.066, -0.13],
+    [0.012, -0.186],
+    [-0.05, -0.168],
+    [-0.046, -0.118],
+    [-0.03, -0.09],
+  ]);
+  isle.marks.sail1 = loop([
+    [0.215, -0.23],
+    [0.12, -0.262],
+    [0.02, -0.282],
+    [-0.1, -0.27],
+    [-0.165, -0.245],
+    [-0.1, -0.228],
+    [0.02, -0.226],
+    [0.12, -0.212],
+  ]);
 
   // 灯台
   const [lx, ly] = light;
