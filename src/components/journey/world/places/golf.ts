@@ -1,5 +1,5 @@
 import { C, COOL, hex } from "../colors";
-import { Island, aim } from "../kit";
+import { Island, aim, rounded } from "../kit";
 import { type Vec2, type Vec3, mix3, noise, sstep } from "../math";
 
 /** ゴルフ場（自己紹介。趣味のゴルフから）。ティーから右へ曲がるロングホールと、クラブハウス */
@@ -94,30 +94,19 @@ export function golf(accent: Vec3, res: number) {
     isle.keep([x, y, Math.max(rx, ry)]);
   }
 
-  // 旗とカップ、カップのそばの球
+  // 旗の竿とカップ。旗は風になびくので、scenes/golf.ts で描く
   const [fx, fy] = pinAt;
   const fz = isle.h(fx, fy);
   m.cyl(fx, fy, fz - 0.001, fz + 0.025, 0.00042, 0.0003, 6, C.white, { cap: false, e: 0.15 });
-  const cloth = hex("#c8452f");
-  for (let i = 0; i < 5; i++) {
-    const at = (k: number, z: number): Vec3 => [fx + k * 0.0026, fy - Math.sin(k * 1.5) * 0.0011, fz + z];
-    const drop = (k: number) => 0.0042 - k * 0.00055;
-    for (const s of [-1, 1])
-      m.quad(
-        at(i, 0.0248 - drop(i) * 2),
-        at(i + 1, 0.0248 - drop(i + 1) * 2),
-        at(i + 1, 0.0248),
-        at(i, 0.0248),
-        cloth,
-        0.3,
-        [fx, fy + s, fz + 0.02],
-      );
-  }
   m.cyl(fx, fy, fz - 0.0004, fz + 0.0004, 0.0011, 0.0011, 12, C.dark);
-  const ball: Vec2 = [fx - 0.0095, fy - 0.0058];
-  m.blob(ball[0], ball[1], isle.h(...ball) + 0.0007, 0.0008, 0.0008, 0.0008, 8, 6, C.white, null, 0.35);
-  for (const dx of [-0.004, 0.004])
-    m.blob(-0.14 + dx, -0.044, isle.h(-0.14, -0.044) + 0.0006, 0.0006, 0.0006, 0.0006, 6, 4, C.white, null, 0.3);
+  // 球の通り道。ティー → フェアウェイ、フェアウェイ → グリーン、グリーン → カップ
+  isle.marks.pin = [fx, fy, fz];
+  const tee: Vec2 = [-0.1375, -0.0442];
+  const lie: Vec2 = [0.036, -0.0235];
+  const green1: Vec2 = [0.0672, 0.0462];
+  isle.trace("drive", [tee, [-0.002, -0.0252], [0.017, -0.026], [0.0265, -0.0255], lie]);
+  isle.trace("second", [lie, [0.0628, 0.0375], [0.0655, 0.0432], green1]);
+  isle.trace("putt", [green1, [0.0702, 0.0482], [0.0735, 0.0515], [0.0763, 0.0553], pinAt]);
 
   // ナイターの照明。グリーン、フェアウェイ、ティーを照らす
   for (const [x, y, tx, ty, h, I] of [
@@ -175,8 +164,8 @@ export function golf(accent: Vec3, res: number) {
   }
   m.pop();
 
-  // カートの道と、カート
-  const track = isle.road(
+  // カートの道。クラブハウス → ティー → フェアウェイ → グリーン → 町の道を通ってクラブハウス
+  isle.road(
     [
       [-0.052, -0.078],
       [-0.09, -0.074],
@@ -190,18 +179,35 @@ export function golf(accent: Vec3, res: number) {
     ],
     0.0036,
   );
-  for (const k of [16, 38]) {
-    const [x, y, a] = isle.along(track, 0.006)[k] ?? [0, 0, 0];
-    m.push(x, y, isle.h(x, y), a);
-    m.box(-0.0024, 0.0024, -0.0013, 0.0013, 0.0005, 0.0017, C.white);
-    m.box(-0.0022, 0.0014, -0.0013, 0.0013, 0.0037, 0.0041, C.white, { bottom: true });
-    for (const u of [-0.002, 0.0012])
-      for (const v of [-0.0012, 0.0012])
-        m.box(u - 0.00012, u + 0.00012, v - 0.00012, v + 0.00012, 0.0017, 0.0038, C.dark);
-    const p = m.at([0.0034, 0, 0.0016]);
-    m.pop();
-    isle.lamp(p[0], p[1], p[2], { I: 0.000012, size: 0.0045 });
-  }
+  const clubhouse: Vec2 = [-0.056, -0.0785];
+  const byTee: Vec2 = [-0.121, -0.0545];
+  const byLie: Vec2 = [0.0285, -0.0325];
+  const byGreen: Vec2 = [0.0905, 0.026];
+  isle.trace("ride0", rounded([clubhouse, [-0.075, -0.0755], [-0.105, -0.0705], [-0.12, -0.0635], byTee]), 0.0004);
+  isle.trace(
+    "ride1",
+    rounded([byTee, [-0.12, -0.044], [-0.098, -0.034], [-0.055, -0.029], [-0.018, -0.0315], [0.012, -0.0335], byLie]),
+    0.0004,
+  );
+  isle.trace("ride2", rounded([byLie, [0.05, -0.0275], [0.074, -0.014], [0.0885, 0.006], byGreen]), 0.0004);
+  const home = rounded([
+    byGreen,
+    [0.0945, 0.0305],
+    [0.107, 0.0235],
+    [0.121, 0.012],
+    [0.128, -0.012],
+    [0.128, -0.038],
+    [0.112, -0.063],
+    [0.08, -0.085],
+    [0.03, -0.108],
+    [-0.012, -0.1075],
+    [-0.04, -0.112],
+    [-0.0635, -0.1055],
+    [-0.0665, -0.088],
+    clubhouse,
+  ]);
+  isle.trace("ride3", home, 0.0004);
+  isle.road(home, 0.0036);
   const road = isle.road(
     [
       [-0.012, -0.1],

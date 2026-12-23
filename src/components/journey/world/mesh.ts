@@ -6,7 +6,10 @@ import { TAU, type Vec2, type Vec3, cross, norm, sub } from "./math";
 /** 座標を 16bit の整数で持つときの、端の値 */
 export const RANGE = 0.5;
 
-/** GPU に渡す形。pos は座標（端が RANGE）、nrm は面の向き、col は色（平方根で詰めた線形の値）と光る強さ */
+/**
+ * GPU に渡す形。pos は座標（端が RANGE）、nrm は面の向きと、置くときの色を掛ける度合い（動くものだけが使う）、
+ * col は色（平方根で詰めた線形の値）と光る強さ
+ */
 export type MeshData = { count: number; pos: Int16Array; nrm: Int8Array; col: Uint8Array };
 
 export type BoxOptions = {
@@ -32,6 +35,8 @@ type Frame = { x: number; y: number; z: number; c: number; s: number; k: number 
 
 export class Mesh {
   count = 0;
+  /** これから足すものに、置くときの色を掛けるか（stage.ts の add の色） */
+  dye = false;
   private pos = new Int16Array(4 * 8192);
   private nrm = new Int8Array(4 * 8192);
   private col = new Uint8Array(4 * 8192);
@@ -82,8 +87,15 @@ export class Mesh {
       this.nrm[o + i] = Math.round(N[i] * 127);
       this.col[o + i] = Math.round(255 * Math.sqrt(Math.min(1, Math.max(0, col[i]))));
     }
+    this.nrm[o + 3] = this.dye ? 127 : 0;
     this.col[o + 3] = Math.round(255 * e);
     this.count++;
+  }
+  /** 光だけを受ける点を足し、その番号を返す。つぶれた三角形なので、絵には出ない */
+  probe(p: Vec3) {
+    const first = this.count;
+    for (let i = 0; i < 3; i++) this.put(this.at(p), [0, 0, 1], [0, 0, 0], 0);
+    return first;
   }
 
   /** 三角形。ref は物の内側の点で、面はそこから外を向く */

@@ -1,4 +1,4 @@
-import { MAX_BLOBS, MAX_HILLS, MAX_SITES, S } from "./land";
+import { MAX_BLOBS, MAX_HILLS, MAX_SITES, MOON, S } from "./land";
 import { RANGE } from "./mesh";
 
 // 星と島を描くシェーダー（WebGL2）。
@@ -538,6 +538,116 @@ in float vDist;
 out vec4 o;
 void main() {
   o = vec4(tone(fog(mix(onPaper(vC) * vE, vC * 2.6, vGlow), vDist)), 1.0);
+}`;
+
+// 動くもの（stage.ts の Stage.add）の置き方と、足もとの地面
+const ACTOR = `
+layout(location = 0) in vec4 p;
+layout(location = 1) in vec4 c;
+layout(location = 2) in vec4 n;
+layout(location = 3) in vec4 m0; // 置き方（3 行 4 列）
+layout(location = 4) in vec4 m1;
+layout(location = 5) in vec4 m2;
+layout(location = 6) in vec4 tint; // 色と光る強さ
+layout(location = 7) in vec2 how; // 影を落とす床、光を借りる点
+`;
+const UNDER = `
+const vec3 L = vec3(${MOON.map((v) => v.toFixed(5)).join(", ")});
+uniform sampler2D tH;
+uniform sampler2D tLight;
+uniform sampler2D tSolid;
+vec2 uvOf(vec2 l) { return l / (2.0 * S) + 0.5; }
+float groundAt(vec2 l) { return max(textureLod(tH, uvOf(l), 0.0).r, 0.0); }
+// 足もとに焼き付けた光。番号があれば、置いたものの上の点（Mesh.probe）から借りる
+vec4 lightAt(vec2 l, float probe) {
+  if (probe >= 0.0) return texelFetch(tSolid, ivec2(int(probe) % ${ROW}, int(probe) / ${ROW}), 0);
+  return textureLod(tLight, uvOf(l), 0.0);
+}
+`;
+
+/** 動くもの。光は、真下の地面（または決めた点）に焼き付けたものを借り、面の向きで濃淡をつける */
+export const ACTOR_VS = `${FRAME}${BEND}${LIT}${UNDER}${ACTOR}
+out vec3 vC;
+out vec3 vE;
+out float vGlow;
+out float vDist;
+void main() {
+  vec4 q = vec4(p.xyz * RANGE, 1.0);
+  vec3 l = vec3(dot(m0, q), dot(m1, q), dot(m2, q));
+  // 伸び縮みさせても面の向きが正しくなるように、軸どうしの外積で回す
+  vec3 X = vec3(m0.x, m1.x, m2.x);
+  vec3 Y = vec3(m0.y, m1.y, m2.y);
+  vec3 Z = vec3(m0.z, m1.z, m2.z);
+  vec3 N = normalize(cross(Y, Z) * n.x + cross(Z, X) * n.y + cross(X, Y) * n.z);
+  vec4 li = lightAt(l.xy, how.y);
+  // 高く上がったものは、建物や木の影から出る
+  if (how.y < 0.0) li = mix(li, vec4(L.z, 1.0, li.ba * 0.6), smoothstep(0.012, 0.05, l.z - groundAt(l.xy)));
+  vE = fMoon.rgb * li.r * max(dot(N, L), 0.0) / L.z + fAmb.rgb * li.g * (0.6 + 0.4 * N.z) + lampLight(li, l.xy) * (0.75 + 0.25 * N.z);
+  float on = lampOn(l.xy) * fMoon.w;
+  vGlow = max(c.a, tint.a) * on;
+  vC = c.rgb * c.rgb * mix(vec3(1.0), tint.rgb, n.w);
+  vC = mix(vC, vec3(0.035, 0.036, 0.038), step(0.5, c.a) * (1.0 - on));
+  vec3 W = bend(l);
+  vDist = distance(W, fPos.xyz);
+  gl_Position = clip(W);
+}`;
+
+/** 動くものが床に落とす、月（昼は日）の影。もとの色に掛けて暗くする */
+export const CAST_VS = `${FRAME}${BEND}${LIT}${UNDER}${ACTOR}
+out float vK;
+void main() {
+  if (how.x > 1.0) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
+  vec4 q = vec4(p.xyz * RANGE, 1.0);
+  vec3 l = vec3(dot(m0, q), dot(m1, q), dot(m2, q));
+  bool along = how.x < -0.5;
+  float z = along ? groundAt(vec2(m0.w, m1.w)) : how.x;
+  l.xy -= L.xy / L.z * max(l.z - z, 0.0);
+  if (along) z = groundAt(l.xy);
+  vec4 li = lightAt(l.xy, how.y);
+  float rest = dot(fAmb.rgb * li.g + lampLight(li, l.xy), vec3(0.33));
+  vK = pow(rest / (rest + dot(fMoon.rgb * li.r, vec3(0.33)) + 1e-4), 0.38);
+  gl_Position = clip(bend(vec3(l.xy, z + 0.0005)));
+}`;
+export const CAST_FS = `
+in float vK;
+out vec4 o;
+void main() { o = vec4(vec3(vK), 1.0); }`;
+
+/** 地面や水面に敷く染み（stage.ts の Stage.decal） */
+export const DECAL_VS = `${FRAME}${BEND}${LIT}${UNDER}
+layout(location = 1) in vec4 at; // 位置と向き
+layout(location = 2) in vec4 how; // 大きさ、輪の太さ、濃さ
+layout(location = 3) in vec4 tint; // 色、光を借りる点
+out vec2 vQ;
+out vec3 vC;
+flat out vec2 vHow;
+void main() {
+  vQ = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
+  vec2 d = vQ * how.xy;
+  float s = sin(at.w);
+  float c = cos(at.w);
+  vec2 l = at.xy + vec2(d.x * c - d.y * s, d.x * s + d.y * c);
+  float z = at.z < -0.5 ? groundAt(l) + 0.0002 : at.z;
+  vec4 li = lightAt(l, tint.w);
+  vC = tint.rgb * (fMoon.rgb * li.r + fAmb.rgb * li.g + lampLight(li, l));
+  vHow = how.zw;
+  gl_Position = clip(bend(vec3(l, z + 0.0006)));
+}`;
+export const DECAL_FS = `${FRAME}
+in vec2 vQ;
+in vec3 vC;
+flat in vec2 vHow;
+out vec4 o;
+void main() {
+  float d = dot(vQ, vQ);
+  if (d > 1.0) discard;
+  float r = sqrt(d);
+  float k = vHow.x > 0.0 ? smoothstep(1.0 - vHow.x, 1.0 - vHow.x * 0.5, r) * smoothstep(1.0, 1.0 - vHow.x * 0.5, r) : (1.0 - d) * (1.0 - d);
+  k *= vHow.y;
+  o = vec4(tone(vC) * k, k);
 }`;
 
 /** 温室などのガラス */

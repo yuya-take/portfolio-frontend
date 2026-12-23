@@ -28,6 +28,9 @@ export type Built = {
   streaks: Float32Array;
   smoke: Vec3[];
   beacon: Vec3 | null;
+  /** 動くもの（scenes/）に渡す、位置の控えと形 */
+  marks: Record<string, number[]>;
+  models: Record<string, MeshData>;
   /** 粗い起伏。遠くの島の印が、手前の山に隠れるかを調べるために使う */
   relief: Float32Array;
 };
@@ -38,7 +41,7 @@ const colorOf = (lamp: Lamp): Vec3 => lamp.color ?? (lamp.cool ? [1, 0.9, 0.7] :
 function nearWater(lamps: Lamp[], h: (x: number, y: number) => number, max: number) {
   const list: { lamp: Lamp; k: number }[] = [];
   for (const lamp of lamps) {
-    if (lamp.I <= 0 || lamp.n) continue;
+    if (lamp.I <= 0 || lamp.n || lamp.dim) continue;
     const [x, y] = lamp.p;
     let k = 0;
     for (let i = 0; i < 10; i++) {
@@ -57,7 +60,7 @@ function nearWater(lamps: Lamp[], h: (x: number, y: number) => number, max: numb
 export function build({ place, accent, data, res }: Order): Built {
   const isle = PLACES[place](accent, res, data);
   const lit = isle.lamps.filter((lamp) => lamp.I > 0);
-  const seen = isle.lamps.filter((lamp) => lamp.glow > 0);
+  const seen = isle.lamps.filter((lamp) => lamp.glow > 0 && !lamp.dim);
   const at = (i: number) => (((i + 0.5) / RELIEF) * 2 - 1) * S;
   const relief = Float32Array.from({ length: RELIEF * RELIEF }, (_, k) =>
     isle.h(at(k % RELIEF), at(Math.floor(k / RELIEF))),
@@ -86,13 +89,15 @@ export function build({ place, accent, data, res }: Order): Built {
     ),
     smoke: isle.smoke,
     beacon: isle.beacon,
+    marks: isle.marks,
+    models: isle.models,
     relief,
   };
 }
 
 /** Worker から渡すときに、写さずに移すもの */
 export const buffersOf = (b: Built) =>
-  [b.solid, b.glass]
+  [b.solid, b.glass, ...Object.values(b.models)]
     .flatMap(({ pos, nrm, col }) => [pos.buffer, nrm.buffer, col.buffer])
     .concat(
       b.paint.px.buffer,

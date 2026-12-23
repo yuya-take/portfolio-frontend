@@ -53,6 +53,14 @@ export function airport(accent: Vec3, res: number) {
   for (const u of [-0.145, -0.05, 0.06, 0.145]) rect(u, V + 0.02, 0.0085, 0.032, C.asphalt);
   rect(-0.025, 0.021, 0.2, 0.043, mix3(C.asphalt, C.stone, 0.45));
   rect(0.105, 0.03, 0.055, 0.03, mix3(C.asphalt, C.stone, 0.45));
+  // 離着陸する飛行機と車は scenes/airport.ts。機体の形だけをここで作る
+  for (const [i, tail] of [mix3(hex("#1f8f82"), accent, 0.5), hex("#c0692e")].entries())
+    isle.model(`jet${i}`, 1, (m) => {
+      addPlane(m, tail);
+      m.box(0.3, 0.32, -0.01, 0.01, -0.09, -0.04, C.dark);
+      for (const e of [-1, 1]) m.box(-0.06, -0.03, e * 0.07 - 0.012, e * 0.07 + 0.012, -0.09, -0.03, C.dark);
+    });
+  isle.marks.strip = [T, V, Z, len];
   // 滑走路の白線
   const line = (u: number, v: number, w: number, d: number, col: Vec3 = C.white) => {
     const p = [at(u - w / 2, v - d / 2), at(u + w / 2, v - d / 2), at(u + w / 2, v + d / 2), at(u - w / 2, v + d / 2)];
@@ -222,6 +230,7 @@ export function airport(accent: Vec3, res: number) {
   m.cyl(0, 0, 0.0522, 0.0605, 0.0004, 0.0002, 4, C.steel, { cap: false });
   m.pop();
   const zt = isle.h(px, py);
+  isle.marks.radar = [px, py, zt + 0.0545];
   isle.lamp(px, py, zt + 0.048, { I: 0.00009, size: 0.02, glow: 0.5 });
   isle.lamp(px, py, zt + 0.0612, { I: 0, size: 0.0105, glow: 1.1, color: [1, 0.2, 0.14], blink: 2.4 });
 
@@ -257,6 +266,7 @@ export function airport(accent: Vec3, res: number) {
   // 町へ続く道
   const road = isle.road([at(-0.03, 0.082), at(-0.09, 0.086), [-0.15, 0.06], [-0.185, 0.02], [-0.175, -0.01]], 0.0062);
   isle.road([at(-0.03, 0.082), at(0.04, 0.09), [0.1, 0.098]], 0.0052);
+  isle.trace("road", road, 0.0002);
   isle.street(road, { skip: 0.18, step: 0.0165 });
   isle.posts(road, 0.02);
   for (let i = 0; i < 26; i++) {

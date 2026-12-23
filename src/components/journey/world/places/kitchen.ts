@@ -32,7 +32,8 @@ export function kitchen(accent: Vec3, res: number) {
   const tile = mix3(hex("#8a5a42"), accent, 0.4);
   const stone = C.stone;
   isle.keep([-0.03, 0.02, 0.05], [0.025, 0.012, 0.05], [0.0, -0.02, 0.045]);
-  m.push(-0.012, 0.026, 0.0145, -0.12);
+  const yard = [-0.012, 0.026, 0.0145, -0.12] as const;
+  m.push(...yard);
   isle.paint.rect(-0.012 + 0.002, 0.004, 0.1, 0.038, -0.12, mix3(C.path, C.stone, 0.5), {
     a: 0.9,
     wobble: 0.0012,
@@ -116,7 +117,8 @@ export function kitchen(accent: Vec3, res: number) {
   isle.smoke.push(top);
 
   // 石窯
-  m.push(0.057, -0.012, 0, -0.5);
+  const oven = [0.057, -0.012, 0, -0.5] as const;
+  m.push(...oven);
   m.box(-0.0105, 0.0105, -0.009, 0.009, -0.006, 0.006, stone, { seg: 3, segY: 3 });
   m.blob(0, 0.001, 0.006, 0.0095, 0.0085, 0.0088, 16, 10, mix3(plaster, tile, 0.25));
   m.cyl(0, 0.0065, 0.01, 0.0195, 0.0016, 0.0014, 8, stone);
@@ -130,11 +132,16 @@ export function kitchen(accent: Vec3, res: number) {
     [0, 0, 0.007],
   );
   const fire = m.at([0, -0.013, 0.0085]);
+  isle.smoke.push(m.at([0, 0.0065, 0.0198]));
+  // 窯の横の台。試作の皿を並べる
+  m.box(0.0125, 0.0245, -0.0195, -0.0135, 0, 0.0042, C.wood, { top: C.white, seg: 3 });
   m.pop();
   isle.lamp(fire[0], fire[1], fire[2], { I: 0.0001, size: 0.02, glow: 0.8, color: [1, 0.42, 0.14] });
 
-  // テラスの席
+  // テラスの席。座っている人は scenes/kitchen.ts
+  const tables: number[] = [];
   const seat = (x: number, y: number) => {
+    tables.push(x, y);
     m.cyl(x, y, 0, 0.0034, 0.0004, 0.0004, 5, C.dark, { cap: false });
     m.cyl(x, y, 0.0034, 0.0039, 0.0026, 0.0026, 12, C.white);
     m.blob(x, y, 0.0046, 0.00045, 0.00045, 0.0007, 5, 4, WARM, null, 1);
@@ -163,6 +170,14 @@ export function kitchen(accent: Vec3, res: number) {
     isle.lamp(p[0], p[1], p[2], { I: 0.00011, glow: 0 });
   }
   m.pop();
+  Object.assign(isle.marks, {
+    yard: [...yard],
+    oven: [...oven],
+    tables,
+    wall: [D],
+    accent,
+    beds: [0.092, -0.04, 0.0115, 0.2],
+  });
 
   // 菜園。畝ごとに違うものを植える
   m.push(0.092, -0.04, 0.0115, 0.2);
@@ -249,6 +264,7 @@ export function kitchen(accent: Vec3, res: number) {
     }
   }
   isle.posts(road, 0.025);
+  isle.trace("lane", road, 0.0003);
   isle.house(0.05, -0.098, 0.5, { roof: tile, lit: 1 });
   isle.house(0.026, -0.112, 0.2, { roof: tile, lit: 0.6 });
   isle.house(-0.118, -0.062, -0.5, { roof: tile, lit: 1 });

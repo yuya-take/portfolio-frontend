@@ -1,4 +1,4 @@
-import { fbm, lerp, noise, ridged, sstep } from "./math";
+import { fbm, lerp, noise, norm, ridged, sstep } from "./math";
 
 // 島の起伏。0 が海面で、正が陸。
 // 部品を置くとき（CPU）と地面を描くとき（GPU）の両方で同じ高さになるように、shaders.ts の height() と同じ式にしてある。
@@ -7,6 +7,8 @@ import { fbm, lerp, noise, ridged, sstep } from "./math";
 export const S = 0.36;
 /** 粗い起伏（build.ts の relief）の、1 辺の数 */
 export const RELIEF = 48;
+/** 月（昼は日）の向き。島の上の座標で、左の奥から差す */
+export const MOON = norm([-0.6, 0.56, 0.45]);
 
 export type Shape = {
   /** 岸の出入りや山のひだを決める乱数の種 */

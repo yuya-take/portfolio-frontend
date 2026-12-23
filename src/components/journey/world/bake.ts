@@ -1,6 +1,6 @@
 import type { Built } from "./build";
 import { type Buffers, Program, bindTexture, mipmap, target, texture, vertices } from "./gl";
-import { S } from "./land";
+import { MOON, S } from "./land";
 import { type Vec3, cross, mad, norm, scale } from "./math";
 import * as glsl from "./shaders";
 
@@ -22,9 +22,6 @@ export type Tier = {
 
 export const FINE: Tier = { land: 512, color: 1024, depth: 2048, moon: 40, sky: 160, strides: [2, 4, 8] };
 export const LIGHT: Tier = { land: 384, color: 768, depth: 1024, moon: 24, sky: 88, strides: [3, 6, 12] };
-
-/** 月（昼は日）の向き。島の上の座標で、左の奥から差す */
-export const MOON = norm([-0.6, 0.56, 0.45]);
 
 export type Baked = {
   height: WebGLTexture;

@@ -4,6 +4,7 @@ import { FINE, LIGHT } from "./world/bake";
 import type { Built } from "./world/build";
 import { type Eye, type Pose, eyeAt, hidden, project, spotAt, toWorld } from "./world/camera";
 import { RELIEF, S } from "./world/land";
+import type { Play } from "./world/live";
 import {
   TAU,
   type Vec2,
@@ -37,6 +38,7 @@ import { type Supply, createSupply } from "./world/supply";
  * 文章や色の出し分けには触れない。
  */
 
+type View = Partial<Pick<Pose, "at" | "far" | "el" | "az">>;
 export type Stop = {
   /** 場所の名前 */
   label: string;
@@ -46,7 +48,9 @@ export type Stop = {
   place: PlaceId;
   data?: PlaceData;
   /** 島の見方。省いたところは、どの島も同じ見方になる */
-  view?: Partial<Pick<Pose, "at" | "far" | "el" | "az">>;
+  view?: View;
+  /** 着いたあとに寄って、島の中の動きを見せるときの見方。省いたところは view と同じ */
+  close?: View;
   /** 案件の島なら、その呼び名と色 */
   isle?: { code: string; rgb: Rgb };
   /** 引き出し線の先を、島の目印ではなく灯台にする */
@@ -65,10 +69,12 @@ export type Journey = {
 };
 
 const SEEN_KEY = "journey-seen";
-/** 何も操作されないまま、これだけたったら（ミリ秒）、波や揺れをゆっくり止めて描くのをやめる */
-const IDLE_AFTER = 45_000;
+/** 何も操作されないまま、これだけたったら（ミリ秒）、島の上の動きや波をゆっくり止めて描くのをやめる */
+const IDLE_AFTER = 90_000;
 /** 島が海から浮かび上がる前に、沈めておく深さ */
 const SINK = 0.13;
+/** 島に着いてから、中が見えるところまで寄る時間と、離れるときに戻る時間（秒） */
+const [LEAN_IN, LEAN_OUT] = [3, 0.6];
 
 const IDLE: Journey = {
   enter() {},
@@ -154,10 +160,14 @@ export function createJourney(
     /** 海から浮かび上がった度合いと、灯りがついた度合い */
     rise: number;
     lit: number;
+    /** 島の上の動きと、それが始まった時刻（この島へ向かいはじめたとき） */
+    play: Play | null;
+    since: number;
   };
+  const CLOCK = 3; // 波や煙の時刻の始まり。0 では、煙がまだ上がっていない
   const isles: Isle[] = stops
     .slice(0, LAST)
-    .map((stop, i) => ({ stop, spot: spots[i], asked: false, info: null, rise: 0, lit: 0 }));
+    .map((stop, i) => ({ stop, spot: spots[i], asked: false, info: null, rise: 0, lit: 0, play: null, since: CLOCK }));
   const isleAt = (stop: number) => isles[stop % LAST];
 
   /* ---------- 訪れた島の記録（この端末の中にだけ残す） ---------- */
@@ -185,8 +195,9 @@ export function createJourney(
     sS: 0, // 絵の位置と、その速さ。s をなめらかに追いかける
     v: 0,
     left: 0, // 絵が最後に落ち着いた場所
+    near: 0, // その場所で、島に寄っている度合い
     high: 0, // 遠くまで飛ぶあいだ、高く上がっている度合い
-    clock: 3, // 波、揺れ、飛行機の時刻。操作が無ければ止まる
+    clock: CLOCK, // 波、揺れ、飛行機、島の上の動きの時刻。操作が無ければ止まる
     pace: 1, // clock の進む速さ
     wake: performance.now(), // 最後に操作された時刻
     ui: 0, // 上空の欄が出ている度合い（引き出し線をこれに合わせる）
@@ -200,6 +211,8 @@ export function createJourney(
   /** 降りはじめたときに立っていた場所 */
   let from: Stand | null = null;
   let dirty = true;
+  /** 向かっている（着いている）島。変わったら、その島の動きを初めから見せる */
+  let heading = isles[0];
   let sky = SKIES.night;
   /** 昼の度合いと、向かう先。はじめに決まる空へは、移り変わりを見せずに切り替える */
   const sun = { at: 0, to: 0, set: false };
@@ -212,6 +225,7 @@ export function createJourney(
   let tall = false; // 縦長の画面
   let gatePose: Pose = { at: [0, 0, 0.02], far: 0.4, el: 11, az: 0, fov: 30, sx: 0, sy: 0 };
   let poses: Pose[] = [];
+  let closes: Pose[] = [];
   function layout() {
     const asp = W / H;
     tall = asp < 1.15;
@@ -219,7 +233,7 @@ export function createJourney(
     const far = tall ? 1.62 * Math.sqrt(0.46 / asp) : clamp(1.55 / asp, 1, 1.3);
     const sx = tall ? 0 : asp * 0.36;
     const sy = tall ? 0.5 : -0.04;
-    poses = stops.map(({ view = {} }) => ({
+    const pose = (view: View): Pose => ({
       at: view.at ?? [0, 0.015, 0],
       far: (view.far ?? 0.86) * far,
       el: view.el ?? 34,
@@ -227,12 +241,15 @@ export function createJourney(
       fov: 20,
       sx,
       sy,
-    }));
+    });
+    poses = stops.map(({ view = {} }) => pose(view));
+    // 縦長では、右端の目盛りに隠れないように、寄ったときだけ少し左へずらす
+    closes = stops.map(({ view = {}, close = {} }) => ({ ...pose({ ...view, ...close }), sx: tall ? -0.05 : sx }));
     gatePose = { ...gatePose, far: 0.4 * Math.max(1, 1.6 / asp) ** 0.54, el: tall ? 14 : 11, sy: tall ? -0.06 : -0.02 };
   }
   /** 入口。港の沖から町を見て、ゆっくり近づきながら回り込む */
   function gateStand(): Stand {
-    const t = state.clock - 3;
+    const t = state.clock - CLOCK;
     const near = reduced ? 1 : 1 + 0.16 * Math.exp(-t / 26);
     const az = (reduced ? 0 : 7 * Math.cos(t * 0.045 + 0.4)) - ptr.x * 3 + spin.az;
     const el = clamp(gatePose.el + ptr.y * 1.5 + spin.el, 6, 60);
@@ -243,7 +260,10 @@ export function createJourney(
     const i = Math.min(Math.floor(s), LAST - 1);
     const f = s - i;
     const e = lerp(f, f * f * (3 - 2 * f), 0.7);
-    const at = (k: number): Stand => ({ alpha: SEG * k, x: stops[k].x, pose: poses[k] });
+    const at = (k: number): Stand => {
+      const wide: Stand = { alpha: SEG * k, x: stops[k].x, pose: poses[k] };
+      return k === state.left ? mixStand(wide, { ...wide, pose: closes[k] }, smoother(state.near)) : wide;
+    };
     const stand = mixStand(at(i), at(i + 1), e);
     const hop = 1 - (1 - Math.sin(Math.PI * f) ** 1.3) * (1 - state.high);
     const t = state.clock;
@@ -275,12 +295,15 @@ export function createJourney(
   let supply: Supply | null = null;
   let carrying = false; // 島を 1 つ組み立てている最中か
   let working = false;
+  /** 島ごとの動き。初めの表示を待たせないように、あとから読み込む */
+  const scenes = import("./world/scenes").catch(() => null); // 読み込めなければ、動かない島のままにする
   function start() {
     supply?.stop();
     carrying = false;
     for (const isle of isles) {
       isle.asked = false;
       isle.info = null;
+      isle.play = null;
       isle.rise = 0;
       if (!isle.stop.isle) isle.lit = 0;
     }
@@ -296,8 +319,12 @@ export function createJourney(
     supply = createSupply((id, built) => {
       carrying = false;
       world?.add(id, built, isles[id].spot);
-      const { pin, foot, beacon, labels, relief } = built;
+      const { pin, foot, beacon, labels, relief, marks } = built;
       isles[id].info = { pin, foot, beacon, labels, relief };
+      scenes.then((found) => {
+        isles[id].play = found?.playOf(isles[id].stop.place, marks, reduced) ?? null;
+        dirty = true;
+      });
       ask();
     });
     ask();
@@ -347,9 +374,10 @@ export function createJourney(
     const wide = 1 - 0.86 * (1 - (1 - Math.sin(Math.PI * f) ** 1.2) * (1 - state.high));
     const a = state.clock * 0.16 + 0.9;
     const spot = spotAt(here.alpha, here.x);
+    // 島に寄っているあいだは、目の前を横切らないように奥を回る
     const at = toWorld(spot, [
       Math.cos(a) * 0.215 * wide,
-      0.02 + Math.sin(a) * 0.2 * wide,
+      0.02 + 0.2 * smoother(state.near) + Math.sin(a) * 0.2 * wide,
       0.128 + 0.014 * Math.sin(a * 2) + 0.1 * (1 - wide),
     ]);
     const up = norm(at);
@@ -420,6 +448,8 @@ export function createJourney(
     ctx.fillText(text, x, y);
     ctx.lineWidth = 1;
   };
+  /** 縦長の画面では、島に寄ると印が上のボタンに重なるので、印と引き出し線を消す */
+  const leadOff = () => (tall ? smoother(state.near) : 0);
   /** 欄から出ている横線の、右端と高さ。島の名前がこれに重なるときは、下へよける */
   let lead = { to: 0, y: -99 };
   function drawOverlay(k: number) {
@@ -444,11 +474,13 @@ export function createJourney(
       const F = toWorld(spot, mark.foot);
       const f = hidden(eye, F) ? null : onScreen(F);
       const near = clamp(1 - Math.abs(sS - here) * 1.4, 0, 1);
-      const a = k * sstep(0.6, 1, isle.rise) * lerp(0.62, 1, near);
+      const a = k * sstep(0.6, 1, isle.rise) * lerp(0.62, 1, near) * (here === state.left ? 1 - leadOff() : 1);
       const color = stop.isle ? sky.accent(stop.isle.rgb) : sky.line;
       const [x, y] = p;
       if (f) {
-        ctx.strokeStyle = rgba(color, 0.8 * a);
+        // 寄っているあいだは、島の中の動きに重なるので薄くする
+        const thin = here === state.left ? 1 - 0.7 * smoother(state.near) : 1;
+        ctx.strokeStyle = rgba(color, 0.8 * a * thin);
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.lineTo(...f);
@@ -510,7 +542,7 @@ export function createJourney(
       const [dx, dy] = [p[0] - x0, p[1] - y0];
       ctx.strokeStyle = rgba(
         isle.stop.isle ? sky.accent(isle.stop.isle.rgb) : sky.line,
-        0.85 * b.o * k * state.ui * sstep(0.6, 1, isle.rise),
+        0.85 * b.o * k * state.ui * sstep(0.6, 1, isle.rise) * (1 - leadOff()),
       );
       ctx.beginPath();
       ctx.moveTo(x0, y0);
@@ -712,6 +744,7 @@ export function createJourney(
   function landed() {
     state.sS = 0;
     state.left = 0;
+    state.near = 0;
     state.v = 0;
     state.high = 0;
     from = null;
@@ -735,6 +768,7 @@ export function createJourney(
     state.v = 0;
     rest = clamp(index, 0, LAST);
     state.left = rest;
+    state.near = 0;
     plane.fresh = true;
     dirty = true;
     ask();
@@ -857,6 +891,16 @@ export function createJourney(
       const isle = isleAt(stop);
       const settled = Math.abs(state.sS - stop) < 0.1 && Math.abs(state.s - state.sS) < 0.15;
       if (settled) state.left = stop;
+      const goal = isleAt(Math.round(state.s));
+      if (goal !== heading) {
+        heading = goal;
+        goal.since = state.clock;
+      }
+      // 着いて少ししたら寄りはじめ、離れるときは先に引く
+      const stay = Math.abs(state.s - state.left) < 0.02 && Math.abs(state.sS - state.left) < 0.02;
+      const near = reduced ? Number(stay) : clamp(state.near + (stay ? dt / LEAN_IN : -dt / LEAN_OUT), 0, 1);
+      if (near !== state.near) dirty = true;
+      state.near = near;
       if (settled && isle.stop.isle && !seen.has(isle.stop.isle.code)) {
         seen.add(isle.stop.isle.code);
         publishSeen();
@@ -874,10 +918,12 @@ export function createJourney(
       dirty = true;
     });
 
-    // 前のフレームから何も変わっていなければ描き直さない。波や揺れだけのときは、1 秒に 30 回までにする
+    // 前のフレームから何も変わっていなければ描き直さない。島の上の動きだけのときは、1 秒に 60 回までにする。
+    // 電池で動くスマートフォンと、描くのが重い環境では、球のように速いものが無ければ 30 回に減らす
+    const every = world?.lively || (!coarse && !load.cuts) ? 14 : 30;
     const sig = [state.u, ptr.x, ptr.y, state.sS, state.high, state.ui, spin.az, spin.el];
     const still = !dirty && sig.every((v, i) => Math.abs(v - drawn[i]) < 1e-5);
-    if (still && (!world || reduced || state.pace === 0 || now - painted < 30)) return;
+    if (still && (!world || reduced || state.pace === 0 || now - painted < every)) return;
     drawn = sig;
     dirty = false;
 
@@ -897,10 +943,11 @@ export function createJourney(
           clear: here.pose.far + 0.3,
           sky,
           // 入口では出発地の島だけを見せ、ほかの島は上がっていくあいだに浮かべる
-          isles: isles.map(({ lit, rise }, id) => ({
+          isles: isles.map(({ lit, rise, play, since }, id) => ({
             id,
             seen: lit,
             sink: SINK * (1 - smoother(rise) * (id && state.mode !== "orbit" ? sstep(0, 0.12, state.u) : 1)),
+            play: play && ((stage) => play(stage, state.clock - since, state.clock)),
           })),
           craft: state.mode === "gate" ? null : craft,
           beam: state.clock * 0.5,
